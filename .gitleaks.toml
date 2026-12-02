@@ -1,0 +1,10 @@
+title = "homelab gitleaks config"
+
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Encrypted/placeholder content that is safe to commit"
+paths = [
+  '''\.example$''',
+]

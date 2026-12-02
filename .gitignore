@@ -1,0 +1,8 @@
+*.retry
+.vault_pass
+kubeconfig
+*.kubeconfig
+ansible/inventory/hosts.yml
+*.age.key
+keys.txt
+.DS_Store

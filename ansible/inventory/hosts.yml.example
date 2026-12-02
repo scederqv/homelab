@@ -1,0 +1,19 @@
+# Copy to hosts.yml (git-ignored) and fill in real IPs/users.
+all:
+  vars:
+    ansible_user: CHANGEME
+  children:
+    k3s_server:
+      hosts:
+        prodesk-1:
+          ansible_host: 192.168.1.11
+    k3s_agent:
+      hosts:
+        prodesk-2:
+          ansible_host: 192.168.1.12
+    # If you win the third box, move to 3 servers (embedded etcd HA)
+    # and optionally keep the Pi out of the cluster.
+    k3s:
+      children:
+        k3s_server:
+        k3s_agent:

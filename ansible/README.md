@@ -4,7 +4,7 @@ Node prep and k3s install.
 
 ## Playbooks (`playbooks/`)
 
-- `prepare.yml`: hostname, timezone, apt upgrade, unattended-upgrades, swap off, kernel modules/sysctl, ufw off, reboot if needed
+- `prepare.yml`: hostname, timezone, apt upgrade, unattended-upgrades, swap off, kernel modules/sysctl, ufw off (if present), reboot if a newer kernel is installed
 - `k3s.yml`: install k3s servers then agents, fetch kubeconfig to `../kubeconfig` (git-ignored)
   - 1 server: single-node control plane (SQLite)
   - 2+ servers: HA with embedded etcd (use 3 for quorum); the first server runs `cluster-init`

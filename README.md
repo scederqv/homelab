@@ -14,7 +14,7 @@ k3s cluster on HP ProDesk 400 G6 Minis (+ Raspberry Pi 4), managed with Ansible 
 
 ## Flow
 
-1. Install Ubuntu Server LTS (minimal) on each node, with SSH key access.
+1. Install Debian stable (minimal, SSH server only) on each node, with SSH key access.
 2. `ansible/`: prepare nodes and install k3s.
 3. `bootstrap/`: install Argo CD, apply the root Application.
 4. Argo CD syncs `clusters/home/`, which pulls in `infrastructure/` then `apps/`.

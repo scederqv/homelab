@@ -16,7 +16,7 @@ Working notes so the project can be picked up from any machine. Last updated 202
 - k3s; 1 server = SQLite, 2+ servers = HA with embedded etcd. `servicelb` disabled (MetalLB later).
 - Topology depends on whether the third ProDesk is won. If the Pi is a dedicated control plane, set
   `k3s_server_taint: true` and run it from a USB SSD. Otherwise a ProDesk is the (schedulable) server.
-- OS: Ubuntu Server LTS, minimal.
+- OS: Debian stable (13), minimal install with SSH server only. Leave the root password empty in the installer so your user gets sudo.
 - GitOps: Argo CD self-managed; app-of-apps; one monorepo. App source code gets its own repos if/when it exists.
 - Secrets: Sealed Secrets; repo is public, so never commit plaintext. gitleaks via pre-commit.
 - Metrics: VictoriaMetrics + Grafana (over Prometheus, for long sensor retention).
@@ -42,7 +42,7 @@ broker (TLS) plus DNS/NTP, no internet. Gateway is a UniFi Cloud Gateway Ultra, 
 ## Next steps
 
 1. Install `ansible` + `ansible-lint`, run `ansible-playbook --syntax-check` and lint on the playbooks.
-2. When hardware arrives: install Ubuntu, fill `ansible/inventory/hosts.yml`, run `prepare.yml`, `k3s.yml`,
+2. When hardware arrives: install Debian, fill `ansible/inventory/hosts.yml`, run `prepare.yml`, `k3s.yml`,
    then `bootstrap/install.sh`. Verify Argo CD syncs from `main` and the Sealed Secrets chart installs.
 3. Back up the Sealed Secrets controller key outside the repo.
 4. MetalLB (LoadBalancer IPs), then Mosquitto (`iot`), VictoriaMetrics + Grafana (`monitoring`), Home Assistant.

@@ -1,0 +1,8 @@
+# Used both by bootstrap/install.sh (first install) and by the self-managing
+# Argo CD Application (clusters/home/apps/argocd.yaml). Keep them in sync by
+# only ever editing this file.
+dex:
+  enabled: false        # no SSO needed for a single-user homelab
+configs:
+  params:
+    server.insecure: true   # TLS is terminated at the ingress, UI is private-only

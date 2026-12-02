@@ -1,0 +1,29 @@
+---
+# --- k3s ---
+# Empty = follow the channel below. Pin an exact version (e.g. "v1.31.4+k3s1")
+# once the cluster is up so upgrades are deliberate.
+k3s_version: ""
+k3s_channel: stable
+
+# Components to disable. servicelb is replaced by MetalLB/kube-vip (managed via Argo CD).
+k3s_disable:
+  - servicelb
+
+# Extra SANs for the API server cert (VIP or DNS name for HA / remote kubectl).
+k3s_tls_san: []
+
+# Taint servers so only control-plane workloads run there (e.g. a Pi control plane).
+# Leave false when servers are the ProDesks and should run workloads.
+k3s_server_taint: false
+
+# Join token is generated once and stored here (git-ignored), never committed.
+k3s_token_file: "{{ playbook_dir }}/../.secrets/k3s_token"
+
+# --- node prep ---
+timezone: Europe/Helsinki
+base_packages:
+  - curl
+  - ca-certificates
+  - htop
+  - vim
+  - unattended-upgrades

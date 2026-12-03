@@ -1,0 +1,82 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: mosquitto
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: mosquitto
+  template:
+    metadata:
+      labels:
+        app: mosquitto
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1883
+        runAsGroup: 1883
+        fsGroup: 1883
+        seccompProfile:
+          type: RuntimeDefault
+      initContainers:
+        # Mosquitto 2.1 insists the password/ACL files are owned by its user.
+        # Secret/ConfigMap mounts are root-owned, so copy them with the right owner.
+        - name: prepare-auth
+          image: busybox:1.37.0-musl
+          command:
+            - sh
+            - -c
+            - |
+              cp /in-secret/passwd /auth/passwd
+              cp /in-config/acl /auth/acl
+              chown 1883:1883 /auth/passwd /auth/acl
+              chmod 0600 /auth/passwd /auth/acl
+          securityContext:
+            runAsNonRoot: false
+            runAsUser: 0
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: [ALL]
+              add: [CHOWN, DAC_OVERRIDE, FOWNER]
+          volumeMounts:
+            - { name: secret, mountPath: /in-secret, readOnly: true }
+            - { name: config, mountPath: /in-config, readOnly: true }
+            - { name: auth, mountPath: /auth }
+      containers:
+        - name: mosquitto
+          image: eclipse-mosquitto:2.1.4-alpine
+          ports:
+            - name: mqtt
+              containerPort: 1883
+          readinessProbe:
+            tcpSocket: { port: mqtt }
+          livenessProbe:
+            tcpSocket: { port: mqtt }
+            initialDelaySeconds: 10
+          resources:
+            requests: { cpu: 10m, memory: 32Mi }
+            limits: { memory: 256Mi }
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: [ALL]
+          volumeMounts:
+            - { name: config, mountPath: /mosquitto/config/mosquitto.conf, subPath: mosquitto.conf, readOnly: true }
+            - { name: auth, mountPath: /mosquitto/auth }
+            - { name: data, mountPath: /mosquitto/data }
+      volumes:
+        - name: config
+          configMap:
+            name: mosquitto-config
+        - name: secret
+          secret:
+            secretName: mosquitto-passwd
+        - name: auth
+          emptyDir:
+            medium: Memory
+        - name: data
+          persistentVolumeClaim:
+            claimName: mosquitto-data

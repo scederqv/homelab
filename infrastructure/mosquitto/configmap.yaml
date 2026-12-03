@@ -1,0 +1,29 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: mosquitto-config
+data:
+  mosquitto.conf: |
+    listener 1883
+    allow_anonymous false
+    # Copied (with correct ownership) from the secret/configmap by the init container.
+    password_file /mosquitto/auth/passwd
+    acl_file /mosquitto/auth/acl
+    persistence true
+    persistence_location /mosquitto/data/
+    log_dest stdout
+    log_type error
+    log_type warning
+    log_type notice
+  acl: |
+    # Sensors may only publish under sensors/
+    user esp32
+    topic write sensors/#
+
+    # The metrics collector may only read sensor data
+    user collector
+    topic read sensors/#
+
+    # Home Assistant gets full access
+    user homeassistant
+    topic readwrite #

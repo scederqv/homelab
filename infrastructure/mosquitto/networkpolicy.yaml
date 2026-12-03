@@ -1,0 +1,15 @@
+# The iot namespace is default-deny ingress. Allow MQTT from anywhere that can
+# reach the service; who may reach it is decided by the UniFi firewall.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-mqtt
+spec:
+  podSelector:
+    matchLabels:
+      app: mosquitto
+  policyTypes: [Ingress]
+  ingress:
+    - ports:
+        - protocol: TCP
+          port: 1883

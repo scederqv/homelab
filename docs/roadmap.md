@@ -1,15 +1,22 @@
 # Roadmap and decisions
 
-Working notes so the project can be picked up from any machine. Last updated 2026-12-02.
+Working notes so the project can be picked up from any machine. Last updated 2026-12-03.
 
 ## Status
 
-- Hardware: 2x HP ProDesk 400 G6 Mini (i7-10700T, 16 GB, 256 GB NVMe) ordered, not yet arrived.
-  A third (i5-10400T) is being bid on. Raspberry Pi 4 available.
-- Written but **never run**: Ansible playbooks (`ansible/`), Argo CD bootstrap (`bootstrap/`), root
-  app-of-apps and Applications (`clusters/home/`), namespaces with default-deny ingress
-  (`infrastructure/namespaces/`). Helm charts render offline; Ansible has not even been
-  syntax-checked (ansible was not installed on the authoring machine).
+- **trogdor1** (ProDesk 400 G6 Mini, 192.168.0.41) is up: Debian 13, single-node k3s (SQLite), Ready.
+  Reachable as `scederqv@192.168.0.41`. The second ProDesk and the optional third have not arrived yet.
+- Verified on real hardware (2026-12-03): `prepare.yml` (idempotent, survives a reboot), `k3s.yml`,
+  `bootstrap/install.sh`. Argo CD self-manages; Sealed Secrets and the namespaces/default-deny
+  policies are synced and healthy.
+- The node arrived with a full GNOME desktop installed. It was stripped by hand (1503 -> 351 packages,
+  4.9 GB -> 1.2 GB used): GNOME, LibreOffice, Firefox, CUPS, Avahi, Bluetooth, ModemManager,
+  wpasupplicant, GTK/Mesa/SANE libs, GPU/sound firmware, `locales-all`, the old kernel.
+  Kept on purpose: NetworkManager (manages the NIC) and `libbluetooth3` (NetworkManager links it).
+  For future nodes, choose only "SSH server" + "standard system utilities" in the Debian installer
+  and none of this is needed.
+- Not in git, exists only on the machine that ran Ansible: `ansible/inventory/hosts.yml`,
+  `.secrets/k3s_token`, `kubeconfig`. See "Working on another machine" below.
 
 ## Decisions
 
@@ -41,14 +48,16 @@ broker (TLS) plus DNS/NTP, no internet. Gateway is a UniFi Cloud Gateway Ultra, 
 
 ## Next steps
 
-1. Install `ansible` + `ansible-lint`, run `ansible-playbook --syntax-check` and lint on the playbooks.
-2. When hardware arrives: install Debian, fill `ansible/inventory/hosts.yml`, run `prepare.yml`, `k3s.yml`,
-   then `bootstrap/install.sh`. Verify Argo CD syncs from `main` and the Sealed Secrets chart installs.
-3. Back up the Sealed Secrets controller key outside the repo.
+1. Back up the Sealed Secrets controller key outside the repo (do this before sealing anything).
+2. Change the Argo CD admin password (or disable the admin user) and delete `argocd-initial-admin-secret`.
+3. Reserve the node's IP in UniFi (DHCP reservation) and create the Servers VLAN (10.0.0.0/24) and IoT VLAN.
+   Moving the node later means re-running the playbooks against the new IP (tls-san and kubeconfig change).
 4. MetalLB (LoadBalancer IPs), then Mosquitto (`iot`), VictoriaMetrics + Grafana (`monitoring`), Home Assistant.
-5. Create the IoT VLAN and firewall rules in UniFi.
+5. When more nodes arrive: add them to the inventory. Agents join with `k3s.yml`; for HA (3 servers) the
+   first server must be converted to embedded etcd (`--cluster-init`), which is a one-way step, so decide first.
 6. Label namespaces with their exposure tier (e.g. `homelab/exposure: internal`).
 7. Decide on BLE gateway for Ruuvi tags (ESP32 proxy, Ruuvi Gateway, or the Pi).
+8. Tighten `write-kubeconfig-mode` (currently 0644 on the node) and consider a firewall on the node.
 
 ## Later: public exposure
 

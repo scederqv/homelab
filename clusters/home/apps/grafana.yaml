@@ -1,0 +1,46 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: grafana
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: "10"
+spec:
+  project: default
+  source:
+    repoURL: https://grafana-community.github.io/helm-charts
+    chart: grafana
+    targetRevision: 14.7.1
+    helm:
+      releaseName: grafana
+      valuesObject:
+        testFramework:
+          enabled: false
+        admin:
+          existingSecret: grafana-admin   # sealed secret in infrastructure/monitoring
+          userKey: admin-user
+          passwordKey: admin-password
+        persistence:
+          enabled: true
+          size: 2Gi
+          storageClassName: local-path
+        service:
+          type: LoadBalancer
+          port: 80
+          annotations:
+            metallb.io/loadBalancerIPs: 192.168.0.242
+        datasources:
+          datasources.yaml:
+            apiVersion: 1
+            datasources:
+              - name: VictoriaMetrics
+                type: prometheus
+                url: http://victoriametrics.monitoring.svc:8428
+                isDefault: true
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: monitoring
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true

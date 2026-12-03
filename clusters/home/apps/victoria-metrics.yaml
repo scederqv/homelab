@@ -1,0 +1,39 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: victoria-metrics
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: "10"
+spec:
+  project: default
+  source:
+    repoURL: https://victoriametrics.github.io/helm-charts/
+    chart: victoria-metrics-single
+    targetRevision: 0.52.0
+    helm:
+      releaseName: vm
+      valuesObject:
+        server:
+          fullnameOverride: victoriametrics   # stable in-cluster name: victoriametrics.monitoring.svc:8428
+          retentionPeriod: 5y
+          persistentVolume:
+            enabled: true
+            size: 20Gi
+            storageClassName: local-path
+          extraArgs:
+            envflag.enable: true
+            envflag.prefix: VM_
+            loggerFormat: json
+            # Influx line protocol from Telegraf: name the series after the measurement
+            # (e.g. "temperature{device=...}") instead of "temperature_value".
+            influxSkipSingleField: true
+          scrape:
+            enabled: true   # scrape the Kubernetes API/nodes/cAdvisor/annotated pods
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: monitoring
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true

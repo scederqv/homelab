@@ -1,6 +1,6 @@
 # Roadmap and decisions
 
-Working notes so the project can be picked up from any machine. Last updated 2026-12-03.
+Working notes so the project can be picked up from any machine. Last updated 2026-12-03 (evening).
 
 ## Status
 
@@ -9,6 +9,9 @@ Working notes so the project can be picked up from any machine. Last updated 202
 - Verified on real hardware (2026-12-03): `prepare.yml` (idempotent, survives a reboot), `k3s.yml`,
   `bootstrap/install.sh`. Argo CD self-manages; Sealed Secrets and the namespaces/default-deny
   policies are synced and healthy.
+- **MetalLB** (L2, pool 192.168.0.240-250) and **Mosquitto** (`iot` namespace, 192.168.0.241:1883) are
+  deployed and tested end to end from the LAN: anonymous/wrong-password refused, topic ACLs enforced.
+  Traefik got 192.168.0.240 from the pool.
 - The node arrived with a full GNOME desktop installed. It was stripped by hand (1503 -> 351 packages,
   4.9 GB -> 1.2 GB used): GNOME, LibreOffice, Firefox, CUPS, Avahi, Bluetooth, ModemManager,
   wpasupplicant, GTK/Mesa/SANE libs, GPU/sound firmware, `locales-all`, the old kernel.
@@ -16,7 +19,7 @@ Working notes so the project can be picked up from any machine. Last updated 202
   For future nodes, choose only "SSH server" + "standard system utilities" in the Debian installer
   and none of this is needed.
 - Not in git, exists only on the machine that ran Ansible: `ansible/inventory/hosts.yml`,
-  `.secrets/k3s_token`, `kubeconfig`. See "Working on another machine" below.
+  `.secrets/k3s_token`, `.secrets/mosquitto-credentials.env` (plaintext MQTT passwords), `kubeconfig`. See "Working on another machine" below.
 
 ## Decisions
 
@@ -48,16 +51,21 @@ broker (TLS) plus DNS/NTP, no internet. Gateway is a UniFi Cloud Gateway Ultra, 
 
 ## Next steps
 
-1. Back up the Sealed Secrets controller key outside the repo (do this before sealing anything).
+1. Back up the Sealed Secrets controller key outside the repo (do this before sealing anything else).
+   Note: `mosquitto-passwd` is already sealed with the current key; losing it means re-running
+   `infrastructure/mosquitto/seal-credentials.sh`.
 2. Change the Argo CD admin password (or disable the admin user) and delete `argocd-initial-admin-secret`.
-3. Reserve the node's IP in UniFi (DHCP reservation) and create the Servers VLAN (10.0.0.0/24) and IoT VLAN.
-   Moving the node later means re-running the playbooks against the new IP (tls-san and kubeconfig change).
-4. MetalLB (LoadBalancer IPs), then Mosquitto (`iot`), VictoriaMetrics + Grafana (`monitoring`), Home Assistant.
-5. When more nodes arrive: add them to the inventory. Agents join with `k3s.yml`; for HA (3 servers) the
+3. Make sure 192.168.0.240-250 is outside the UniFi DHCP range, and reserve 192.168.0.41 for the node.
+   Create the Servers VLAN (10.0.0.0/24) and IoT VLAN; then change the MetalLB pool and the node IP.
+4. MQTT is plain (port 1883) with auth. Add TLS (8883) once cert-manager + a domain are in place,
+   and restrict who can reach it in the UniFi firewall (IoT VLAN -> broker only).
+5. VictoriaMetrics + Grafana (`monitoring`), an MQTT -> VictoriaMetrics collector (uses the `collector`
+   user, read-only on `sensors/#`), then Home Assistant (`homeassistant` user).
+6. When more nodes arrive: add them to the inventory. Agents join with `k3s.yml`; for HA (3 servers) the
    first server must be converted to embedded etcd (`--cluster-init`), which is a one-way step, so decide first.
-6. Label namespaces with their exposure tier (e.g. `homelab/exposure: internal`).
-7. Decide on BLE gateway for Ruuvi tags (ESP32 proxy, Ruuvi Gateway, or the Pi).
-8. Tighten `write-kubeconfig-mode` (currently 0644 on the node) and consider a firewall on the node.
+7. Label namespaces with their exposure tier (e.g. `homelab/exposure: internal`).
+8. Decide on BLE gateway for Ruuvi tags (ESP32 proxy, Ruuvi Gateway, or the Pi).
+9. Tighten `write-kubeconfig-mode` (currently 0644 on the node) and consider a firewall on the node.
 
 ## Later: public exposure
 

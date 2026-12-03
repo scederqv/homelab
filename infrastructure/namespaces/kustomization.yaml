@@ -4,3 +4,4 @@ resources:
   - monitoring.yaml
   - iot.yaml
   - home-automation.yaml
+  - kured.yaml

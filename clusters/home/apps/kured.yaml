@@ -1,0 +1,35 @@
+# Reboots nodes after updates, one at a time: cordon, drain, reboot, uncordon.
+# Nodes signal "reboot needed" with /var/run/reboot-required, written by the
+# homelab-reboot-required timer that ansible/playbooks/prepare.yml installs.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: kured
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: "10"
+spec:
+  project: default
+  source:
+    repoURL: https://kubereboot.github.io/charts
+    chart: kured
+    targetRevision: 6.1.0
+    helm:
+      releaseName: kured
+      valuesObject:
+        configuration:
+          period: 15m
+          # Updates install around 01:00 (see prepare.yml); reboot afterwards, at night.
+          startTime: "02:00"
+          endTime: "05:00"
+          timeZone: Europe/Helsinki
+          drainTimeout: 15m
+          annotateNodes: true
+          logFormat: json
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: kured
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true

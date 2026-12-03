@@ -46,12 +46,27 @@ Home Assistant <--> Mosquitto
 
 - k3s; one server = single node, 2+ servers = HA with embedded etcd. See `ansible/`.
 - `servicelb` is disabled; MetalLB (L2) provides LoadBalancer IPs from 10.0.0.240-250 (the Servers VLAN; L2 announcements only work on the nodes' own network).
-  Traefik takes the first, Mosquitto is pinned to .241 and Grafana to .242.
+  Traefik takes the first, Mosquitto is pinned to .241, Grafana to .242 and Home Assistant to .243.
+  Grafana (port 80) and Home Assistant (port 80) are the web UIs exposed to the LAN; there is no TLS or hostname yet.
 - Namespaces: `argocd`, `monitoring`, `iot`, `home-automation`, each default-deny ingress
   (`infrastructure/namespaces/`). Cross-namespace traffic needs an explicit NetworkPolicy.
 - Ingress: the bundled Traefik, reachable only from LAN/VPN. There is no public ingress class.
 - NetworkPolicies are not a hard isolation boundary (shared node kernels). If anything public is ever
   self-hosted, pin it to a dedicated node.
+
+## Updates and reboots
+
+- **Packages:** `unattended-upgrades` runs nightly on every node (list refresh about 00:15, upgrade about 01:00,
+  each with a random per-node delay). `prepare.yml` configures it, including `Automatic-Reboot "false"`.
+- **Reboots:** [kured](https://kured.dev) (`clusters/home/apps/kured.yaml`) reboots nodes only inside a
+  02:00-05:00 window (Europe/Helsinki). It takes a cluster-wide lock, so **one node at a time**: cordon,
+  drain, reboot, uncordon, then the next node. Nodes therefore never need separate schedules.
+- **Signal:** Debian does not write `/var/run/reboot-required`, so a `homelab-reboot-required` systemd timer
+  (installed by `prepare.yml`, every 10 minutes) creates it when a newer kernel than the running one is installed.
+- **Limits:** with a single server, rebooting it takes the API down for a couple of minutes; workloads on other
+  nodes keep running. `local-path` volumes (Mosquitto, VictoriaMetrics, Grafana) are tied to their node, so those
+  pods stay down until that node is back. Re-running `prepare.yml` on a live node reboots it **without** draining
+  if a newer kernel is pending; prefer letting kured do it.
 
 ## GitOps
 

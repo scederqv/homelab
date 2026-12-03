@@ -44,6 +44,9 @@ Working notes so the project can be picked up from any machine. Last updated 202
 - Namespaces per system (`argocd`, `monitoring`, `iot`, `home-automation`; `metallb-system`,
   `cert-manager` when added), created alongside the app that uses them. Exposure is enforced by
   ingress class and firewall, not namespace names.
+- Updates: nightly `unattended-upgrades` (configured by `prepare.yml`); reboots by kured, one node at a time
+  in a 02:00-05:00 window after draining. Chosen over apt's own `Automatic-Reboot` (no drain, nodes could reboot
+  together) and over per-node cron schedules (the cluster lock does the serialising). See `docs/architecture.md`.
 - Blog: deferred. Static hosting (GitHub/Cloudflare Pages) is preferred over self-hosting.
 
 ## Network plan
@@ -80,7 +83,11 @@ broker (TLS) plus DNS/NTP, no internet. Gateway is a UniFi Cloud Gateway Ultra, 
      control plane only. Rely on backups, or add replicated storage (Longhorn) later.
 4. MQTT is plain (port 1883) with auth. Add TLS (8883) once cert-manager + a domain are in place,
    and restrict who can reach it in the UniFi firewall (IoT VLAN -> broker only).
-5. Home Assistant (`home-automation`, `homeassistant` MQTT user), a first sensor dashboard in Grafana once
+5. Home Assistant is defined in Git (`infrastructure/homeassistant`, `10.0.0.243`, image pinned to 2026.11.3) but not yet
+   deployed or verified: after it syncs, open it at once to create the owner account, then add the MQTT integration
+   (broker `mosquitto.iot.svc`, user `homeassistant`). It runs without host networking, so it cannot auto-discover
+   LAN/IoT devices (mDNS/SSDP); MQTT works. Device discovery needs a decision on the IoT VLAN and firewall (Servers
+   cannot initiate to IoT today). Also: a first sensor dashboard in Grafana once
    real data flows, and a permanent address for Argo CD/Grafana (Traefik ingress + a Route53 record;
    cert-manager for HTTPS). Until then: Grafana is at 10.0.0.242, Argo CD via `kubectl port-forward`.
 6. When more nodes arrive: add them to the inventory. Agents join with `k3s.yml`; for HA (3 servers) the

@@ -1,0 +1,83 @@
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: minecraft
+spec:
+  serviceName: minecraft
+  replicas: 1
+  selector:
+    matchLabels:
+      app: minecraft
+  template:
+    metadata:
+      labels:
+        app: minecraft
+    spec:
+      terminationGracePeriodSeconds: 120   # let the world save on shutdown
+      securityContext:
+        runAsUser: 1000
+        runAsGroup: 1000
+        fsGroup: 1000
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: minecraft
+          image: itzg/minecraft-server:2026.11.1-java8   # Forge 1.12.2 needs Java 8
+          env:
+            # >>> Set to "TRUE" to accept the Minecraft EULA: https://www.minecraft.net/en-us/eula
+            - name: EULA
+              value: "FALSE"
+            # FTB Interactions Remastered. Pack ID taken from the FTB/CreeperHost listing (111): verify.
+            - name: TYPE
+              value: FTBA
+            - name: FTB_MODPACK_ID
+              value: "111"
+            # Pin a version for reproducibility once it works, e.g. FTB_MODPACK_VERSION_ID.
+            - name: MEMORY
+              value: 6G
+            - name: USE_AIKAR_FLAGS
+              value: "true"
+            - name: ENABLE_WHITELIST
+              value: "true"
+            - name: WHITELIST
+              value: malar
+            - name: OPS
+              value: malar
+            - name: MOTD
+              value: "FTB Interactions Remastered"
+            - name: TZ
+              value: Europe/Helsinki
+          ports:
+            - name: minecraft
+              containerPort: 25565
+          startupProbe:                     # first start downloads the pack + Forge: allow ~25 min
+            exec:
+              command: [mc-health]
+            periodSeconds: 20
+            failureThreshold: 75
+          readinessProbe:
+            exec:
+              command: [mc-health]
+            periodSeconds: 30
+          resources:
+            requests:
+              cpu: "1"
+              memory: 7Gi
+            limits:
+              memory: 8Gi
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: [ALL]
+          volumeMounts:
+            - name: data
+              mountPath: /data
+  volumeClaimTemplates:
+    - metadata:
+        name: data
+      spec:
+        accessModes: [ReadWriteOnce]
+        storageClassName: local-path
+        resources:
+          requests:
+            storage: 20Gi

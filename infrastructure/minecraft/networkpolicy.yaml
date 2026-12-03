@@ -1,0 +1,15 @@
+# LAN only: nothing is port-forwarded, so only LAN/VPN clients ever reach this.
+# The UniFi firewall decides who may reach the Servers network.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-minecraft
+spec:
+  podSelector:
+    matchLabels:
+      app: minecraft
+  policyTypes: [Ingress]
+  ingress:
+    - ports:
+        - protocol: TCP
+          port: 25565

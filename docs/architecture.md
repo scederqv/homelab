@@ -11,7 +11,7 @@
 | Network | Subnet | Purpose |
 |---|---|---|
 | LAN | 192.168.0.0/24 | personal devices |
-| Servers (planned) | 10.0.0.0/24 | k3s nodes |
+| Servers | 10.0.0.0/24 | k3s nodes (network and firewall zone created, nodes not moved yet) |
 | IoT (planned) | TBD | ESP32, Ruuvi gateway, smart devices |
 
 Firewall intent (UniFi, default-deny between networks):
@@ -19,6 +19,20 @@ Firewall intent (UniFi, default-deny between networks):
 - LAN and VPN clients can reach Servers.
 - Servers cannot initiate to LAN or IoT.
 - IoT can reach only the MQTT broker (TLS port) plus DNS/NTP. No internet, no LAN.
+
+## UniFi configuration (as built, Cloud Gateway Ultra)
+
+- **Servers network:** `10.0.0.0/24`, gateway `10.0.0.1`, VLAN 10, in its own **Servers** firewall zone.
+  DHCP range `10.0.0.100-199`. Static/reserved: nodes `10.0.0.11-13`; MetalLB pool `10.0.0.240-250`.
+- Each ProDesk plugs into its own Cloud Gateway Ultra LAN port, with that port's native network set to Servers.
+- **Zone policies:**
+  - Internal (Default network only) -> Servers: allow. The isolated `192.168.1.0/24` network stays blocked.
+  - VPN (Teleport/WireGuard) -> Servers: allow.
+  - Servers -> Internal/VPN/Hotspot/DMZ: blocked (return traffic allowed). Servers -> External and Gateway: allowed.
+  - External -> Servers: return traffic only. Nothing is port-forwarded.
+- Planned: an **IoT** zone/network. IoT -> Servers allow only TCP 1883/8883 to the MQTT broker; IoT -> everything else blocked.
+- Exposing a service publicly later is an explicit exception (port-forward to one MetalLB IP, see `docs/roadmap.md`),
+  not a property of the zone.
 
 ## Data flow
 

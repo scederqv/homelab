@@ -1,6 +1,6 @@
 # Roadmap and decisions
 
-Working notes so the project can be picked up from any machine. Last updated 2026-12-03 (evening).
+Working notes so the project can be picked up from any machine. Last updated 2026-12-03 (night).
 
 ## Status
 
@@ -61,8 +61,17 @@ broker (TLS) plus DNS/NTP, no internet. Gateway is a UniFi Cloud Gateway Ultra, 
    Note: `mosquitto-passwd` is already sealed with the current key; losing it means re-running
    `infrastructure/mosquitto/seal-credentials.sh`.
 2. Change the Argo CD admin password (or disable the admin user) and delete `argocd-initial-admin-secret`.
-3. Make sure 192.168.0.240-250 is outside the UniFi DHCP range (it is NOT yet: shrink the DHCP range or move to the Servers VLAN), and reserve 192.168.0.41 for the node.
-   Create the Servers VLAN (10.0.0.0/24) and IoT VLAN; then change the MetalLB pool and the node IP.
+3. **Migration to the Servers network and 3-node HA** (in this order):
+   - Done in UniFi: Servers network + zone, firewall policies. Still to do there: set the three gateway
+     ports' native network to Servers, DHCP reservations (`10.0.0.11-13`, by MAC) once nodes are known.
+   - Move `trogdor1` (carry it downstairs, plug into a Servers port). Update `ansible/inventory/hosts.yml` to the
+     new IP, re-run `k3s.yml`, change the MetalLB pool and the Mosquitto/Grafana IPs in Git to `10.0.0.240-250`
+     (`.241` Mosquitto, `.242` Grafana), verify.
+   - Install Debian (minimal, DHCP, hostname set) on `trogdor2`, later `trogdor3` (i5-10400T, arriving ~2026-12-10).
+     Add them as `k3s_server` hosts, run `prepare.yml` and `k3s.yml`: this converts `trogdor1` from SQLite to
+     embedded etcd (`--cluster-init`, one-way) and joins the others.
+   - Caveat: `local-path` volumes (Mosquitto, VictoriaMetrics, Grafana) stay tied to `trogdor1`. HA covers the
+     control plane only. Rely on backups, or add replicated storage (Longhorn) later.
 4. MQTT is plain (port 1883) with auth. Add TLS (8883) once cert-manager + a domain are in place,
    and restrict who can reach it in the UniFi firewall (IoT VLAN -> broker only).
 5. Home Assistant (`home-automation`, `homeassistant` MQTT user), a first sensor dashboard in Grafana once

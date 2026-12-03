@@ -1,0 +1,45 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: homeassistant
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: homeassistant
+  template:
+    metadata:
+      labels:
+        app: homeassistant
+    spec:
+      securityContext:
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: homeassistant
+          # The official image runs under s6-overlay and must start as root.
+          image: ghcr.io/home-assistant/home-assistant:2026.11.3
+          env:
+            - name: TZ
+              value: Europe/Helsinki
+          ports:
+            - name: http
+              containerPort: 8123
+          readinessProbe:
+            tcpSocket: { port: http }
+          livenessProbe:
+            httpGet: { path: /manifest.json, port: http }
+            initialDelaySeconds: 90
+            periodSeconds: 30
+            failureThreshold: 6
+          resources:
+            requests: { cpu: 100m, memory: 512Mi }
+            limits: { memory: 2Gi }
+          volumeMounts:
+            - { name: config, mountPath: /config }
+      volumes:
+        - name: config
+          persistentVolumeClaim:
+            claimName: homeassistant-config

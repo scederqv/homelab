@@ -1,0 +1,15 @@
+# home-automation is default-deny ingress. Home Assistant's web UI is exposed to the LAN
+# (service port 80 -> container port 8123); who may reach it is decided by the UniFi firewall.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-homeassistant
+spec:
+  podSelector:
+    matchLabels:
+      app: homeassistant
+  policyTypes: [Ingress]
+  ingress:
+    - ports:
+        - protocol: TCP
+          port: 8123

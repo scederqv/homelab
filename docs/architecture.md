@@ -23,7 +23,7 @@ Firewall intent (UniFi, default-deny between networks):
 ## Data flow
 
 ```
-ESP32 --MQTT--> Mosquitto --> exporter --> VictoriaMetrics --> Grafana
+ESP32 --MQTT--> Mosquitto --> Telegraf --> VictoriaMetrics --> Grafana
 Ruuvi --BLE--> gateway (ESP32 / Ruuvi Gateway / Pi) --MQTT--> Mosquitto
 Home Assistant <--> Mosquitto
 ```
@@ -32,7 +32,7 @@ Home Assistant <--> Mosquitto
 
 - k3s; one server = single node, 2+ servers = HA with embedded etcd. See `ansible/`.
 - `servicelb` is disabled; MetalLB (L2) provides LoadBalancer IPs from 192.168.0.240-250.
-  Traefik takes the first, Mosquitto is pinned to 192.168.0.241.
+  Traefik takes the first, Mosquitto is pinned to .241 and Grafana to .242.
 - Namespaces: `argocd`, `monitoring`, `iot`, `home-automation`, each default-deny ingress
   (`infrastructure/namespaces/`). Cross-namespace traffic needs an explicit NetworkPolicy.
 - Ingress: the bundled Traefik, reachable only from LAN/VPN. There is no public ingress class.

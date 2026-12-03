@@ -44,7 +44,8 @@ Then set the repo-local git identity (personal address) and enable the hooks: `g
 
 Debian 13 (stable) netinst, one node at a time:
 
-- **Hostname:** `trogdor1`, `trogdor2`, ... (it becomes the Kubernetes node name). Use DHCP and give each
+- **Hostname:** `trogdor1`, `trogdor2`, ... (it becomes the Kubernetes node name, use 01, 02 etc if you
+  think there is the slightest risk you will exceed 9 nodes). Use DHCP and give each
   node a fixed address with a DHCP reservation in the router: the kubeconfig and the agents' join URL
   use the server's address.
 - **Root password:** leave it empty so your user gets `sudo`. If you set one anyway, see step 2.

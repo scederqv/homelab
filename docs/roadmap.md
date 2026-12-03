@@ -4,17 +4,21 @@ Working notes so the project can be picked up from any machine. Last updated 202
 
 ## Status
 
-- **trogdor1** (ProDesk 400 G6 Mini, 192.168.0.41) is up: Debian 13, single-node k3s (SQLite), Ready.
-  Reachable as `scederqv@192.168.0.41`. The second ProDesk and the optional third have not arrived yet.
+- **trogdor1** (ProDesk 400 G6 Mini, `10.0.0.41`, Servers VLAN) is the k3s server (SQLite), Ready.
+  **trogdor2** (`10.0.0.42`, Servers VLAN) joined as an **agent** on 2026-12-03 and is Ready. Both are
+  reachable as `scederqv@<ip>` and prepared with `prepare.yml`. trogdor3 (optional) has not arrived yet.
+  trogdor2 is deliberately an agent for now: two etcd servers give no fault tolerance, so the etcd
+  conversion waits for the third node.
 - Verified on real hardware (2026-12-03): `prepare.yml` (idempotent, survives a reboot), `k3s.yml`,
   `bootstrap/install.sh`. Argo CD self-manages; Sealed Secrets and the namespaces/default-deny
   policies are synced and healthy.
-- **MetalLB** (L2, pool 192.168.0.240-250) and **Mosquitto** (`iot` namespace, 192.168.0.241:1883) are
-  deployed and tested end to end from the LAN: anonymous/wrong-password refused, topic ACLs enforced.
-  Traefik got 192.168.0.240 from the pool.
+- **MetalLB** (L2, pool `10.0.0.240-250`) and **Mosquitto** (`iot` namespace, `10.0.0.241:1883`) were
+  tested end to end from the LAN while the node was still on 192.168.0.x (anonymous/wrong-password
+  refused, topic ACLs enforced). The pool, Mosquitto and Grafana addresses were then moved to the Servers
+  VLAN in Git; verify them after Argo CD syncs. Traefik takes the first address (`10.0.0.240`).
 - **VictoriaMetrics, Grafana and a Telegraf MQTT bridge** are deployed (`monitoring` namespace) and tested
   end to end: publishing `sensors/<device>/<measurement>` (plain number) to Mosquitto shows up as
-  `<measurement>{device="<device>"}` in VictoriaMetrics and is queryable from Grafana at http://192.168.0.242
+  `<measurement>{device="<device>"}` in VictoriaMetrics and is queryable from Grafana at http://10.0.0.242
   (admin password in `.secrets/grafana-credentials.env`). Kubernetes metrics are scraped too.
   Note: the `grafana/grafana` Helm chart is deprecated; we use `grafana-community/grafana`.
 - The node arrived with a full GNOME desktop installed. It was stripped by hand (1503 -> 351 packages,
@@ -49,7 +53,7 @@ Working notes so the project can be picked up from any machine. Last updated 202
 | LAN | 192.168.0.0/24 | in use |
 | DMZ | 192.168.3.0/24 | exists, unused |
 | Daughter's network | 192.168.1.0/24 | exists, unused |
-| Servers (k3s) | 10.0.0.0/24 | planned |
+| Servers (k3s) | 10.0.0.0/24 | in use (trogdor1 .41, trogdor2 .42, MetalLB .240-250) |
 | IoT | TBD | planned |
 
 Firewall intent: LAN/VPN -> Servers; Servers cannot initiate to LAN/IoT; IoT may reach only the MQTT
@@ -62,13 +66,15 @@ broker (TLS) plus DNS/NTP, no internet. Gateway is a UniFi Cloud Gateway Ultra, 
    `infrastructure/mosquitto/seal-credentials.sh`.
 2. Change the Argo CD admin password (or disable the admin user) and delete `argocd-initial-admin-secret`.
 3. **Migration to the Servers network and 3-node HA** (in this order):
-   - Done in UniFi: Servers network + zone, firewall policies. Still to do there: set the three gateway
-     ports' native network to Servers, DHCP reservations (`10.0.0.11-13`, by MAC) once nodes are known.
-   - Move `trogdor1` (carry it downstairs, plug into a Servers port). Update `ansible/inventory/hosts.yml` to the
-     new IP, re-run `k3s.yml`, change the MetalLB pool and the Mosquitto/Grafana IPs in Git to `10.0.0.240-250`
-     (`.241` Mosquitto, `.242` Grafana), verify.
-   - Install Debian (minimal, DHCP, hostname set) on `trogdor2`, later `trogdor3` (i5-10400T, arriving ~2026-12-10).
-     Add them as `k3s_server` hosts, run `prepare.yml` and `k3s.yml`: this converts `trogdor1` from SQLite to
+   - Done: Servers network + zone and firewall policies in UniFi; trogdor1 and trogdor2 are on the Servers
+     VLAN (trogdor1 on a gateway port, trogdor2 via a port on the Simon-Office U6-IW AP), inventory updated,
+     MetalLB pool and the Mosquitto/Grafana IPs moved to `10.0.0.240-250` in Git (`.241`, `.242`).
+     The nodes use `10.0.0.41`/`.42` rather than the originally planned `.11-13`; keep both reserved by MAC.
+   - To verify after Argo CD syncs: the three LoadBalancer IPs answer from the LAN, Mosquitto auth still works,
+     Grafana loads.
+   - `trogdor3` (i5-10400T, arriving ~2026-12-10): install Debian (minimal, DHCP, hostname set), then move
+     trogdor2 and trogdor3 to `k3s_server` hosts (an agent must be uninstalled with `k3s-agent-uninstall.sh`
+     before rejoining as a server), run `prepare.yml` and `k3s.yml`: this converts `trogdor1` from SQLite to
      embedded etcd (`--cluster-init`, one-way) and joins the others.
    - Caveat: `local-path` volumes (Mosquitto, VictoriaMetrics, Grafana) stay tied to `trogdor1`. HA covers the
      control plane only. Rely on backups, or add replicated storage (Longhorn) later.
@@ -76,7 +82,7 @@ broker (TLS) plus DNS/NTP, no internet. Gateway is a UniFi Cloud Gateway Ultra, 
    and restrict who can reach it in the UniFi firewall (IoT VLAN -> broker only).
 5. Home Assistant (`home-automation`, `homeassistant` MQTT user), a first sensor dashboard in Grafana once
    real data flows, and a permanent address for Argo CD/Grafana (Traefik ingress + a Route53 record;
-   cert-manager for HTTPS). Until then: Grafana is at 192.168.0.242, Argo CD via `kubectl port-forward`.
+   cert-manager for HTTPS). Until then: Grafana is at 10.0.0.242, Argo CD via `kubectl port-forward`.
 6. When more nodes arrive: add them to the inventory. Agents join with `k3s.yml`; for HA (3 servers) the
    first server must be converted to embedded etcd (`--cluster-init`), which is a one-way step, so decide first.
 7. Label namespaces with their exposure tier (e.g. `homelab/exposure: internal`).

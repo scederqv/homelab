@@ -45,7 +45,7 @@ Home Assistant <--> Mosquitto
 ## Cluster
 
 - k3s; one server = single node, 2+ servers = HA with embedded etcd. See `ansible/`.
-- `servicelb` is disabled; MetalLB (L2) provides LoadBalancer IPs from 192.168.0.240-250.
+- `servicelb` is disabled; MetalLB (L2) provides LoadBalancer IPs from 10.0.0.240-250 (the Servers VLAN; L2 announcements only work on the nodes' own network).
   Traefik takes the first, Mosquitto is pinned to .241 and Grafana to .242.
 - Namespaces: `argocd`, `monitoring`, `iot`, `home-automation`, each default-deny ingress
   (`infrastructure/namespaces/`). Cross-namespace traffic needs an explicit NetworkPolicy.

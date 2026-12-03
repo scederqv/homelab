@@ -1,19 +1,19 @@
-# Keep this range OUTSIDE the router's DHCP pool and unused by any device.
-# When the cluster moves to its own VLAN (10.0.0.0/24), change the range here.
+# Keep this range OUTSIDE the router's DHCP pool (10.0.0.100-199) and the reserved node IPs (10.0.0.11-13).
+# L2 announcements only work on the nodes' own network, so this must stay inside the Servers VLAN.
 apiVersion: metallb.io/v1beta1
 kind: IPAddressPool
 metadata:
-  name: lan
+  name: servers
   namespace: metallb-system
 spec:
   addresses:
-    - 192.168.0.240-192.168.0.250
+    - 10.0.0.240-10.0.0.250
 ---
 apiVersion: metallb.io/v1beta1
 kind: L2Advertisement
 metadata:
-  name: lan
+  name: servers
   namespace: metallb-system
 spec:
   ipAddressPools:
-    - lan
+    - servers

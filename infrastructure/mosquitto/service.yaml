@@ -3,7 +3,7 @@ kind: Service
 metadata:
   name: mosquitto
   annotations:
-    metallb.io/loadBalancerIPs: 192.168.0.241
+    metallb.io/loadBalancerIPs: 10.0.0.241
 spec:
   type: LoadBalancer
   externalTrafficPolicy: Local

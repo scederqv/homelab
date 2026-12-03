@@ -28,7 +28,7 @@ spec:
           type: LoadBalancer
           port: 80
           annotations:
-            metallb.io/loadBalancerIPs: 192.168.0.242
+            metallb.io/loadBalancerIPs: 10.0.0.242
         datasources:
           datasources.yaml:
             apiVersion: 1

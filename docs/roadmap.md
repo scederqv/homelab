@@ -15,12 +15,19 @@ Working notes so the project can be picked up from any machine. Last updated 202
 - **MetalLB** (L2, pool `10.0.0.240-250`) and **Mosquitto** (`iot` namespace, `10.0.0.241:1883`) were
   tested end to end from the LAN while the node was still on 192.168.0.x (anonymous/wrong-password
   refused, topic ACLs enforced). The pool, Mosquitto and Grafana addresses were then moved to the Servers
-  VLAN in Git; verify them after Argo CD syncs. Traefik takes the first address (`10.0.0.240`).
+  VLAN and verified from the LAN on 2026-12-03 (Grafana, Mosquitto port, Traefik). Traefik takes the first address (`10.0.0.240`).
 - **VictoriaMetrics, Grafana and a Telegraf MQTT bridge** are deployed (`monitoring` namespace) and tested
   end to end: publishing `sensors/<device>/<measurement>` (plain number) to Mosquitto shows up as
   `<measurement>{device="<device>"}` in VictoriaMetrics and is queryable from Grafana at http://10.0.0.242
   (admin password in `.secrets/grafana-credentials.env`). Kubernetes metrics are scraped too.
   Note: the `grafana/grafana` Helm chart is deprecated; we use `grafana-community/grafana`.
+- **kured, node-exporter, kube-state-metrics and Home Assistant** are deployed (2026-12-03). VictoriaMetrics scrapes
+  both exporters (all targets up); Grafana has two dashboards as code: `k3s overview`
+  (`infrastructure/monitoring/dashboards/k3s-overview.json`, loaded through a labelled ConfigMap) and
+  Node Exporter Full (grafana.com 1860, revision 46, downloaded at pod start). Grafana login is `admin` with the
+  password in `.secrets/grafana-credentials.env`; on a new machine, read it back with
+  `kubectl -n monitoring get secret grafana-admin -o jsonpath='{.data.admin-password}' | base64 -d`.
+  Not yet exercised: a real kured reboot (create `/var/run/reboot-required` on a node during the 02:00-05:00 window to test).
 - The node arrived with a full GNOME desktop installed. It was stripped by hand (1503 -> 351 packages,
   4.9 GB -> 1.2 GB used): GNOME, LibreOffice, Firefox, CUPS, Avahi, Bluetooth, ModemManager,
   wpasupplicant, GTK/Mesa/SANE libs, GPU/sound firmware, `locales-all`, the old kernel.
@@ -83,8 +90,8 @@ broker (TLS) plus DNS/NTP, no internet. Gateway is a UniFi Cloud Gateway Ultra, 
      control plane only. Rely on backups, or add replicated storage (Longhorn) later.
 4. MQTT is plain (port 1883) with auth. Add TLS (8883) once cert-manager + a domain are in place,
    and restrict who can reach it in the UniFi firewall (IoT VLAN -> broker only).
-5. Home Assistant is defined in Git (`infrastructure/homeassistant`, `10.0.0.243`, image pinned to 2026.11.3) but not yet
-   deployed or verified: after it syncs, open it at once to create the owner account, then add the MQTT integration
+5. Home Assistant is deployed (`infrastructure/homeassistant`, `10.0.0.243`, image pinned to 2026.11.3) and answers with
+   its onboarding redirect. **Create the owner account at once** (the first visitor can claim it), then add the MQTT integration
    (broker `mosquitto.iot.svc`, user `homeassistant`). It runs without host networking, so it cannot auto-discover
    LAN/IoT devices (mDNS/SSDP); MQTT works. Device discovery needs a decision on the IoT VLAN and firewall (Servers
    cannot initiate to IoT today). Also: a first sensor dashboard in Grafana once

@@ -24,9 +24,9 @@ spec:
         - name: minecraft
           image: itzg/minecraft-server:2026.11.1-java8   # Forge 1.12.2 needs Java 8
           env:
-            # >>> Set to "TRUE" to accept the Minecraft EULA: https://www.minecraft.net/en-us/eula
+            # EULA accepted by the owner (https://www.minecraft.net/en-us/eula).
             - name: EULA
-              value: "FALSE"
+              value: "TRUE"
             # FTB Interactions Remastered. Pack ID taken from the FTB/CreeperHost listing (111): verify.
             - name: TYPE
               value: FTBA

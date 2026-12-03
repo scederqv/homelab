@@ -1,0 +1,31 @@
+# Host metrics (CPU, memory, disk, network) for every node. Scraped by VictoriaMetrics through the
+# kubernetes-service-endpoints job, which needs both prometheus.io/scrape and prometheus.io/port.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: node-exporter
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: "10"
+spec:
+  project: default
+  source:
+    repoURL: https://prometheus-community.github.io/helm-charts
+    chart: prometheus-node-exporter
+    targetRevision: 6.0.0
+    helm:
+      releaseName: node-exporter
+      valuesObject:
+        service:
+          annotations:
+            prometheus.io/port: "9100"   # the chart adds prometheus.io/scrape itself
+        resources:
+          requests: { cpu: 10m, memory: 32Mi }
+          limits: { memory: 128Mi }
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: monitoring
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true

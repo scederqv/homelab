@@ -29,6 +29,28 @@ spec:
           port: 80
           annotations:
             metallb.io/loadBalancerIPs: 10.0.0.242
+        # Dashboards from ConfigMaps labelled grafana_dashboard (see infrastructure/monitoring/dashboards).
+        sidecar:
+          dashboards:
+            enabled: true
+            label: grafana_dashboard
+            labelValue: "1"
+        # Community dashboards, pinned by revision. Downloaded from grafana.com when the pod starts.
+        dashboardProviders:
+          dashboardproviders.yaml:
+            apiVersion: 1
+            providers:
+              - name: community
+                folder: Community
+                type: file
+                disableDeletion: true
+                options:
+                  path: /var/lib/grafana/dashboards/community
+        dashboards:
+          community:
+            node-exporter-full:
+              gnetId: 1860
+              revision: 46
         datasources:
           datasources.yaml:
             apiVersion: 1

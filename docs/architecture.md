@@ -86,3 +86,22 @@ Sync waves: Argo CD (-10), Sealed Secrets and namespaces (-5), everything else (
 ## Secrets
 
 Sealed Secrets. Only ciphertext is committed. Back up the controller key outside the repo.
+
+Back up (the controller runs in `kube-system`; the file is gitignored, copy it to offline storage too):
+
+```
+KUBECONFIG=./kubeconfig kubectl -n kube-system get secret -l sealedsecrets.bitnami.com/sealed-secrets-key -o yaml > .secrets/sealed-secrets-key.yaml
+chmod 600 .secrets/sealed-secrets-key.yaml
+```
+
+Restore after a cluster rebuild, before the controller has created a new key (apply the key while Argo CD
+is syncing Sealed Secrets, or right after installing it), then restart the controller so it picks the key up:
+
+```
+kubectl apply -f .secrets/sealed-secrets-key.yaml
+kubectl -n kube-system rollout restart deployment sealed-secrets-controller
+```
+
+If the controller already generated a new key, both keys can coexist: the controller decrypts with any key
+it holds and seals with the newest. Without the backup, every SealedSecret in the repo must be re-sealed
+(for example `infrastructure/mosquitto/seal-credentials.sh`).

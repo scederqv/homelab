@@ -71,9 +71,10 @@ broker (TLS) plus DNS/NTP, no internet. Gateway is a UniFi Cloud Gateway Ultra, 
 
 ## Next steps
 
-1. Back up the Sealed Secrets controller key outside the repo (do this before sealing anything else).
-   Note: `mosquitto-passwd` is already sealed with the current key; losing it means re-running
-   `infrastructure/mosquitto/seal-credentials.sh`.
+1. Done 2026-12-04: Sealed Secrets controller key exported to `.secrets/sealed-secrets-key.yaml` (see
+   `docs/architecture.md`, Secrets). Still to do: copy it to offline storage (password manager); until then
+   it only exists on this machine. Several secrets are sealed with this key (Mosquitto, Grafana); losing it
+   means re-sealing them.
 2. Change the Argo CD admin password (or disable the admin user) and delete `argocd-initial-admin-secret`.
 3. **Migration to the Servers network and 3-node HA** (in this order):
    - Done: Servers network + zone and firewall policies in UniFi; trogdor1 and trogdor2 are on the Servers

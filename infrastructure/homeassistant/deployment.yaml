@@ -18,21 +18,30 @@ spec:
         seccompProfile:
           type: RuntimeDefault
       initContainers:
-        # Behind Traefik, HA answers 400 unless it trusts the proxy. Append the block once the config exists
-        # (HA writes configuration.yaml on its first start, so the very first boot needs one restart).
+        # Behind Traefik, HA answers 400 unless it trusts the proxy. Since 2026.x the `http:` YAML is migrated into
+        # .storage/http once and then ignored, so set the proxy fields in that store. Idempotent; does nothing until HA
+        # has created the file (first boot needs one restart). Keep the image in sync with the main container.
         - name: trust-proxy
-          image: busybox:1.37
+          image: ghcr.io/home-assistant/home-assistant:2026.11.3
           command:
-            - sh
+            - python3
             - -c
             - |
-              f=/config/configuration.yaml
-              [ -f "$f" ] || exit 0
-              grep -q '^http:' "$f" && exit 0
-              printf '\nhttp:\n  use_x_forwarded_for: true\n  trusted_proxies:\n    - 10.42.0.0/16\n' >> "$f"
+              import json, os
+              p = "/config/.storage/http"
+              if not os.path.exists(p):
+                  raise SystemExit
+              d = json.load(open(p))
+              s = d["data"]["stable"]
+              want = {"use_x_forwarded_for": True, "trusted_proxies": ["10.42.0.0/16"]}
+              if all(s.get(k) == v for k, v in want.items()):
+                  raise SystemExit
+              s.update(want)
+              json.dump(d, open(p + ".tmp", "w"), indent=2)
+              os.replace(p + ".tmp", p)
           resources:
-            requests: { cpu: 5m, memory: 8Mi }
-            limits: { memory: 32Mi }
+            requests: { cpu: 5m, memory: 32Mi }
+            limits: { memory: 128Mi }
           volumeMounts:
             - { name: config, mountPath: /config }
       containers:

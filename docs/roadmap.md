@@ -112,19 +112,21 @@ Only if wanted. Needs, in order:
 
 1. Done 2026-12-05: no CGNAT. The gateway's WAN IP equals what `curl -4 ifconfig.me` returns from trogdor1,
    so port forwarding is possible. (From the workstation the check can lie if NordVPN is silently connected.)
-2. DDNS updater keeping the Route53 A record for the apex of my domain current. Written 2026-12-05, not yet
-   deployed: `infrastructure/ddns` (qdm12/ddns-updater, Application `ddns`). IPv4 only (no IPv6 on the line).
-   Needs an IAM user with `infrastructure/ddns/iam-policy.json` (replace `ZONE_ID`), its keys and the zone ID in
-   `.secrets/ddns-route53.env`, then `infrastructure/ddns/seal-credentials.sh` and commit `sealedsecret.yaml`.
+2. DDNS updater keeping the Route53 A record for the apex of my domain current. Deployed 2026-12-05
+   (`infrastructure/ddns`, qdm12/ddns-updater, Application `ddns`); it reports the record up to date. Not yet
+   proven: an actual write (the IAM policy is scoped to the apex A record, so loosen its `Condition` if the first
+   real IP change gets `AccessDenied`). IPv4 only (no IPv6 on the line). To re-seal on a rebuild: IAM user with
+   `infrastructure/ddns/iam-policy.json` (replace `ZONE_ID`), keys and zone ID in `.secrets/ddns-route53.env`,
+   then run `infrastructure/ddns/seal-credentials.sh`.
 3. A separate `public` ingress class and MetalLB IP, with a router forward of 443 to it.
 4. Public workloads on a dedicated node in the DMZ VLAN (taints + `nodeSelector`), restrictive
    NetworkPolicies. Namespaces and NetworkPolicies are not a hard boundary on a shared node.
-5. cert-manager with DNS-01 via Route53 (separate IAM user, TXT records only) for browser-trusted
-   certs on internal services as well. Written 2026-12-05, not yet deployed: Applications `cert-manager` (chart
-   v1.21.3) and `cert-manager-config` (`infrastructure/cert-manager`: `letsencrypt-staging` and `letsencrypt-prod`
-   ClusterIssuers). Same procedure as step 2 with `infrastructure/cert-manager/iam-policy.json`,
-   `.secrets/cert-manager-route53.env` (two lines, no zone ID) and its `seal-credentials.sh`. Commit and push the
-   new Applications only together with both sealed secrets, otherwise Argo CD shows them as failing.
+5. cert-manager with DNS-01 via Route53 (separate IAM user, TXT records only) for browser-trusted certs on
+   internal services as well. Deployed 2026-12-05: Applications `cert-manager` (chart v1.21.3) and
+   `cert-manager-config` (`infrastructure/cert-manager`: `letsencrypt-staging` and `letsencrypt-prod`
+   ClusterIssuers, both `Ready`). No Certificate requested yet; try staging first. To re-seal on a rebuild: IAM user
+   with `infrastructure/cert-manager/iam-policy.json`, keys in `.secrets/cert-manager-route53.env`, then run
+   `infrastructure/cert-manager/seal-credentials.sh`.
 
 ## Working on another machine
 

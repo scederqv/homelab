@@ -21,3 +21,10 @@ spec:
       selfHeal: true
     syncOptions:
       - SkipDryRunOnMissingResource=true
+    # The cert-manager webhook may not exist yet on a fresh install; retry until it does.
+    retry:
+      limit: 10
+      backoff:
+        duration: 30s
+        factor: 2
+        maxDuration: 5m

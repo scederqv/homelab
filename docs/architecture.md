@@ -47,7 +47,8 @@ Home Assistant <--> Mosquitto
 - k3s; one server = single node, 2+ servers = HA with embedded etcd. See `ansible/`.
 - `servicelb` is disabled; MetalLB (L2) provides LoadBalancer IPs from 10.0.0.240-250 (the Servers VLAN; L2 announcements only work on the nodes' own network).
   Traefik takes the first, Mosquitto is pinned to .241, Grafana to .242, Home Assistant to .243 and the public Traefik to .244.
-  Grafana (port 80) and Home Assistant (port 80) are the web UIs exposed to the LAN; there is no TLS or hostname yet.
+  Grafana (port 80) and Home Assistant (port 80) are also served over HTTPS under their own hostnames (see Exposure); the plain
+  IPs stay for now.
 - Namespaces: `argocd`, `monitoring`, `iot`, `home-automation`, `ddns`, `cert-manager`, `traefik-public`, `web`, each default-deny ingress
   (`infrastructure/namespaces/`). Cross-namespace traffic needs an explicit NetworkPolicy.
 - Ingress: two Traefik instances, see Exposure.
@@ -57,7 +58,11 @@ Home Assistant <--> Mosquitto
 Public and private workloads run on the same, uniform nodes. What differs is the ingress path and the namespace:
 
 - **Internal:** the bundled Traefik (class `traefik`, the default class, `10.0.0.240`). Never forwarded, so only
-  LAN and VPN reach it. Namespaces are labelled `homelab/exposure: internal`.
+  LAN and VPN reach it. Namespaces are labelled `homelab/exposure: internal`. The web UIs (Argo CD, Grafana, Home
+  Assistant) are served at `<app>.<domain>` by Ingresses in `infrastructure/internal-ingress`, one wildcard certificate
+  (default TLS store of this Traefik, issued by `letsencrypt-prod`), and plain A records in Route 53 pointing at
+  `10.0.0.240` (create them by hand; nothing manages them). `HelmChartConfig` restricts this Traefik to its own class
+  and redirects HTTP to HTTPS. Home Assistant needs `http: trusted_proxies` in its config; an init container adds it.
 - **Public:** a second Traefik (`infrastructure/traefik-public`, class `public`, `10.0.0.244`). The router forwards
   WAN 443 to that one IP and nothing else. A workload is public only if its Ingress sets `ingressClassName: public`.
   Public namespaces are labelled `homelab/exposure: public`, are default-deny in both directions and allow only

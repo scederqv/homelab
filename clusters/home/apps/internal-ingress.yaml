@@ -1,0 +1,29 @@
+# Internal-only HTTPS for the web UIs: hostnames on the bundled Traefik (10.0.0.240) with a wildcard certificate.
+# Resources set their own namespaces (kube-system, argocd, monitoring, home-automation).
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: internal-ingress
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: "8"
+spec:
+  project: default
+  source:
+    repoURL: https://github.com/scederqv/homelab.git
+    targetRevision: main
+    path: infrastructure/internal-ingress
+  destination:
+    server: https://kubernetes.default.svc
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - SkipDryRunOnMissingResource=true
+    retry:
+      limit: 10
+      backoff:
+        duration: 30s
+        factor: 2
+        maxDuration: 5m

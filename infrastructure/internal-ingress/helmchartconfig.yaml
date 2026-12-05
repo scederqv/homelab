@@ -1,0 +1,20 @@
+# Overrides for the Traefik that k3s bundles (class `traefik`, 10.0.0.240, internal only).
+# Only handle Ingresses of its own class, so the public Traefik's `public` class is left alone,
+# and send plain HTTP to HTTPS.
+apiVersion: helm.cattle.io/v1
+kind: HelmChartConfig
+metadata:
+  name: traefik
+  namespace: kube-system
+spec:
+  valuesContent: |-
+    providers:
+      kubernetesIngress:
+        ingressClass: traefik
+    ports:
+      web:
+        http:
+          redirections:
+            entryPoint:
+              to: websecure
+              scheme: https

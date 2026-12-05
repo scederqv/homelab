@@ -4,5 +4,7 @@
 dex:
   enabled: false        # no SSO needed for a single-user homelab
 configs:
+  cm:
+    url: https://argocd.cederqvist.fi
   params:
     server.insecure: true   # TLS is terminated at the ingress, UI is private-only

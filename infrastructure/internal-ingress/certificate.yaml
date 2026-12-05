@@ -1,0 +1,17 @@
+# One wildcard certificate for every internal hostname, served by the internal Traefik as its default
+# certificate (tlsstore.yaml). Its DNS-01 challenge record is the same one the apex certificate uses, so no
+# extra IAM permission is needed. The key lives only in kube-system, away from the public Traefik.
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: internal-wildcard
+  namespace: kube-system
+spec:
+  secretName: internal-wildcard-tls
+  dnsNames:
+    - "*.cederqvist.fi"
+  issuerRef:
+    kind: ClusterIssuer
+    name: letsencrypt-prod
+  privateKey:
+    rotationPolicy: Always

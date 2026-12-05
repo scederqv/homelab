@@ -16,6 +16,9 @@ spec:
       valuesObject:
         testFramework:
           enabled: false
+        grafana.ini:
+          server:
+            root_url: https://grafana.cederqvist.fi
         admin:
           existingSecret: grafana-admin   # sealed secret in infrastructure/monitoring
           userKey: admin-user

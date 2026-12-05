@@ -100,8 +100,10 @@ broker (TLS) plus DNS/NTP, no internet. Gateway is a UniFi Cloud Gateway Ultra, 
    (broker `mosquitto.iot.svc`, user `homeassistant`). It runs without host networking, so it cannot auto-discover
    LAN/IoT devices (mDNS/SSDP); MQTT works. Device discovery needs a decision on the IoT VLAN and firewall (Servers
    cannot initiate to IoT today). Also: a first sensor dashboard in Grafana once
-   real data flows, and a permanent address for Argo CD/Grafana (Traefik ingress + a Route53 record;
-   cert-manager for HTTPS). Until then: Grafana is at 10.0.0.242, Argo CD via `kubectl port-forward`.
+   real data flows, and (written 2026-12-05, see `docs/architecture.md`, Exposure) permanent HTTPS addresses for Argo CD, Grafana and
+   Home Assistant on the internal Traefik. Needs three Route 53 A records (`argocd`, `grafana`, `homeassistant`) pointing at
+   `10.0.0.240`, created by hand. Until they exist: Grafana is at 10.0.0.242, Argo CD via `kubectl port-forward`.
+   Once the hostnames work, consider turning the Grafana and Home Assistant LoadBalancers into ClusterIPs.
 6. When more nodes arrive: add them to the inventory. Agents join with `k3s.yml`; for HA (3 servers) the
    first server must be converted to embedded etcd (`--cluster-init`), which is a one-way step, so decide first.
 7. Done 2026-12-05: namespaces managed in `infrastructure/namespaces` carry `homelab/exposure: internal|public`.

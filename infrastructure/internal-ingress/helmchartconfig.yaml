@@ -1,6 +1,6 @@
 # Overrides for the Traefik that k3s bundles (class `traefik`, 10.0.0.240, internal only).
 # Only handle Ingresses of its own class, so the public Traefik's `public` class is left alone,
-# and send plain HTTP to HTTPS.
+# send plain HTTP to HTTPS, and pin the address the internal hostnames point at.
 apiVersion: helm.cattle.io/v1
 kind: HelmChartConfig
 metadata:
@@ -8,6 +8,9 @@ metadata:
   namespace: kube-system
 spec:
   valuesContent: |-
+    service:
+      annotations:
+        metallb.io/loadBalancerIPs: 10.0.0.240
     providers:
       kubernetesIngress:
         ingressClass: traefik

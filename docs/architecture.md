@@ -3,7 +3,7 @@
 ## Goals
 
 - Everything declarative: Ansible for the nodes, Argo CD for the cluster.
-- Nothing is exposed to the internet. No port forwards. Private access via UniFi Teleport/WireGuard.
+- Nothing is exposed to the internet by default. Public exposure is an explicit exception (see Exposure). Private access via UniFi Teleport/WireGuard.
 - Sensor data (ESP32, Ruuvi) flows in over MQTT from an isolated IoT network.
 
 ## Network
@@ -29,7 +29,7 @@ Firewall intent (UniFi, default-deny between networks):
   - Internal (Default network only) -> Servers: allow. The isolated `192.168.1.0/24` network stays blocked.
   - VPN (Teleport/WireGuard) -> Servers: allow.
   - Servers -> Internal/VPN/Hotspot/DMZ: blocked (return traffic allowed). Servers -> External and Gateway: allowed.
-  - External -> Servers: return traffic only. Nothing is port-forwarded.
+  - External -> Servers: return traffic only, plus one forward of 443 to the public Traefik IP once configured (see Exposure).
 - Planned: an **IoT** zone/network. IoT -> Servers allow only TCP 1883/8883 to the MQTT broker; IoT -> everything else blocked.
 - Exposing a service publicly later is an explicit exception (port-forward to one MetalLB IP, see `docs/roadmap.md`),
   not a property of the zone.
@@ -46,13 +46,26 @@ Home Assistant <--> Mosquitto
 
 - k3s; one server = single node, 2+ servers = HA with embedded etcd. See `ansible/`.
 - `servicelb` is disabled; MetalLB (L2) provides LoadBalancer IPs from 10.0.0.240-250 (the Servers VLAN; L2 announcements only work on the nodes' own network).
-  Traefik takes the first, Mosquitto is pinned to .241, Grafana to .242 and Home Assistant to .243.
+  Traefik takes the first, Mosquitto is pinned to .241, Grafana to .242, Home Assistant to .243 and the public Traefik to .244.
   Grafana (port 80) and Home Assistant (port 80) are the web UIs exposed to the LAN; there is no TLS or hostname yet.
-- Namespaces: `argocd`, `monitoring`, `iot`, `home-automation`, each default-deny ingress
+- Namespaces: `argocd`, `monitoring`, `iot`, `home-automation`, `ddns`, `cert-manager`, `traefik-public`, `web`, each default-deny ingress
   (`infrastructure/namespaces/`). Cross-namespace traffic needs an explicit NetworkPolicy.
-- Ingress: the bundled Traefik, reachable only from LAN/VPN. There is no public ingress class.
-- NetworkPolicies are not a hard isolation boundary (shared node kernels). If anything public is ever
-  self-hosted, pin it to a dedicated node.
+- Ingress: two Traefik instances, see Exposure.
+
+## Exposure
+
+Public and private workloads run on the same, uniform nodes. What differs is the ingress path and the namespace:
+
+- **Internal:** the bundled Traefik (class `traefik`, the default class, `10.0.0.240`). Never forwarded, so only
+  LAN and VPN reach it. Namespaces are labelled `homelab/exposure: internal`.
+- **Public:** a second Traefik (`infrastructure/traefik-public`, class `public`, `10.0.0.244`). The router forwards
+  WAN 443 to that one IP and nothing else. A workload is public only if its Ingress sets `ingressClassName: public`.
+  Public namespaces are labelled `homelab/exposure: public`, are default-deny in both directions and allow only
+  the public Traefik in. Pods run non-root with a read-only filesystem and no service account token.
+- TLS comes from cert-manager (DNS-01 via Route 53, `letsencrypt-staging` and `letsencrypt-prod` ClusterIssuers);
+  the DDNS updater keeps the apex A record on the current WAN IP.
+- Nodes stay identical so draining and kured reboots keep working; single replicas just reschedule.
+  NetworkPolicies are not a hard isolation boundary (shared node kernels), which is accepted for static content.
 
 ## Updates and reboots
 

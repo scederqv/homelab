@@ -47,7 +47,8 @@ Working notes so the project can be picked up from any machine. Last updated 202
 - GitOps: Argo CD self-managed; app-of-apps; one monorepo. App source code gets its own repos if/when it exists.
 - Secrets: Sealed Secrets; repo is public, so never commit plaintext. gitleaks via pre-commit.
 - Metrics: VictoriaMetrics + Grafana (over Prometheus, for long sensor retention).
-- Remote access: UniFi Teleport/WireGuard. No port forwards, nothing public for now. Tailscale is optional later.
+- Remote access: UniFi Teleport/WireGuard. The only planned port forward is 443 to the public Traefik (see "Later: public
+  exposure"). Tailscale is optional later.
 - Namespaces per system (`argocd`, `monitoring`, `iot`, `home-automation`; `metallb-system`,
   `cert-manager` when added), created alongside the app that uses them. Exposure is enforced by
   ingress class and firewall, not namespace names.
@@ -56,7 +57,8 @@ Working notes so the project can be picked up from any machine. Last updated 202
   together) and over per-node cron schedules (the cluster lock does the serialising). See `docs/architecture.md`.
 - Homepage: decided 2026-12-05 to self-host at the apex of my own domain with nothing in front (no CDN or
   proxy). The apex A record (set by hand, unchanged since June 2026) will be kept current by a DDNS updater. It is
-  served by a static-site pod on the dedicated DMZ node (see "Later: public exposure"). Accepted trade-offs: the home
+  served by a static-site pod behind a second, public Traefik (see "Later: public exposure"). All nodes stay
+  identical on the Servers VLAN; there is no dedicated or DMZ node, and single replicas are fine. Accepted trade-offs: the home
   IP is public (it already is in DNS), no DDoS protection, uptime follows the home line.
 
 ## Network plan
@@ -102,7 +104,7 @@ broker (TLS) plus DNS/NTP, no internet. Gateway is a UniFi Cloud Gateway Ultra, 
    cert-manager for HTTPS). Until then: Grafana is at 10.0.0.242, Argo CD via `kubectl port-forward`.
 6. When more nodes arrive: add them to the inventory. Agents join with `k3s.yml`; for HA (3 servers) the
    first server must be converted to embedded etcd (`--cluster-init`), which is a one-way step, so decide first.
-7. Label namespaces with their exposure tier (e.g. `homelab/exposure: internal`).
+7. Done 2026-12-05: namespaces managed in `infrastructure/namespaces` carry `homelab/exposure: internal|public`.
 8. Decide on BLE gateway for Ruuvi tags (ESP32 proxy, Ruuvi Gateway, or the Pi).
 9. Tighten `write-kubeconfig-mode` (currently 0644 on the node) and consider a firewall on the node.
 
@@ -118,13 +120,20 @@ Only if wanted. Needs, in order:
    real IP change gets `AccessDenied`). IPv4 only (no IPv6 on the line). To re-seal on a rebuild: IAM user with
    `infrastructure/ddns/iam-policy.json` (replace `ZONE_ID`), keys and zone ID in `.secrets/ddns-route53.env`,
    then run `infrastructure/ddns/seal-credentials.sh`.
-3. A separate `public` ingress class and MetalLB IP, with a router forward of 443 to it.
-4. Public workloads on a dedicated node in the DMZ VLAN (taints + `nodeSelector`), restrictive
-   NetworkPolicies. Namespaces and NetworkPolicies are not a hard boundary on a shared node.
+3. Public ingress and homepage. Written 2026-12-05: Application `traefik-public` (second Traefik, chart 43.1.0,
+   ingress class `public`, MetalLB `10.0.0.244`, Ingress provider only, no dashboard) and Application `web`
+   (`infrastructure/web`: single-replica hardened nginx with a placeholder page, Ingress, Certificate on the
+   staging issuer). Remaining by hand: forward WAN 443 to `10.0.0.244` in UniFi (nothing else), then switch the
+   Certificate to `letsencrypt-prod`. The bundled Traefik (class `traefik`, `10.0.0.240`) is the default class, so
+   an Ingress is public only if it says `ingressClassName: public`.
+4. Public vs private is decided by exposure, not by node: public namespaces are labelled
+   `homelab/exposure: public`, are default-deny in both directions (`web`) and only allow the public Traefik in;
+   pods run non-root, read-only, no service account token. Nodes stay uniform so draining and kured keep working.
+   Accepted: public pods share a node kernel with other workloads (a sandboxed runtime could close that later).
 5. cert-manager with DNS-01 via Route53 (separate IAM user, TXT records only) for browser-trusted certs on
    internal services as well. Deployed 2026-12-05: Applications `cert-manager` (chart v1.21.3) and
    `cert-manager-config` (`infrastructure/cert-manager`: `letsencrypt-staging` and `letsencrypt-prod`
-   ClusterIssuers, both `Ready`). No Certificate requested yet; try staging first. To re-seal on a rebuild: IAM user
+   ClusterIssuers, both `Ready`). The homepage Certificate (step 3) is the first user, on staging. To re-seal on a rebuild: IAM user
    with `infrastructure/cert-manager/iam-policy.json`, keys in `.secrets/cert-manager-route53.env`, then run
    `infrastructure/cert-manager/seal-credentials.sh`.
 

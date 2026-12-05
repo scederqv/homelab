@@ -1,0 +1,35 @@
+# Placeholder content. Replace with an image built from the homepage repo when it exists.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: homepage
+data:
+  index.html: |
+    <!doctype html>
+    <html lang="en">
+    <head>
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width, initial-scale=1">
+      <title>Coming soon</title>
+      <style>
+        body { font-family: system-ui, sans-serif; display: grid; place-items: center; min-height: 100vh; margin: 0; }
+        main { text-align: center; }
+      </style>
+    </head>
+    <body><main><h1>Coming soon</h1></main></body>
+    </html>
+  default.conf: |
+    server {
+      listen 8080;
+      server_name _;
+      server_tokens off;
+      root /usr/share/nginx/html;
+      index index.html;
+      add_header X-Content-Type-Options "nosniff" always;
+      add_header X-Frame-Options "DENY" always;
+      add_header Referrer-Policy "no-referrer" always;
+      add_header Content-Security-Policy "default-src 'self'; style-src 'self' 'unsafe-inline'" always;
+      location / {
+        try_files $uri $uri/ =404;
+      }
+    }

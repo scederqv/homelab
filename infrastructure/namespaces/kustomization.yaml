@@ -7,3 +7,5 @@ resources:
   - kured.yaml
   - ddns.yaml
   - cert-manager.yaml
+  - traefik-public.yaml
+  - web.yaml

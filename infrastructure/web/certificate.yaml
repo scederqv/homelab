@@ -1,0 +1,15 @@
+# Starts on the staging issuer (untrusted certificate, no rate limits). Once it is Ready and the site
+# works end to end, switch issuerRef to letsencrypt-prod.
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: homepage
+spec:
+  secretName: homepage-tls
+  dnsNames:
+    - cederqvist.fi
+  issuerRef:
+    kind: ClusterIssuer
+    name: letsencrypt-staging
+  privateKey:
+    rotationPolicy: Always

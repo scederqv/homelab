@@ -1,0 +1,59 @@
+# Second Traefik for internet-facing workloads: own ingress class (`public`) and own MetalLB IP.
+# The bundled Traefik (class `traefik`, 10.0.0.240) stays internal-only and is never forwarded.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: traefik-public
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: "6"
+spec:
+  project: default
+  sources:
+    - repoURL: https://traefik.github.io/charts
+      chart: traefik
+      targetRevision: 43.1.0
+      helm:
+        releaseName: traefik-public
+        valuesObject:
+          deployment:
+            replicas: 1
+          global:
+            checkNewVersion: false
+            sendAnonymousUsage: false
+          api:
+            dashboard: false
+          ingressClass:
+            enabled: true
+            isDefaultClass: false
+            name: public
+          providers:
+            kubernetesCRD:
+              enabled: false
+            kubernetesIngress:
+              enabled: true
+              ingressClass: public
+              publishedService:
+                enabled: true
+          service:
+            annotations:
+              metallb.io/loadBalancerIPs: 10.0.0.244
+            spec:
+              externalTrafficPolicy: Local
+          ports:
+            web:
+              http:
+                redirections:
+                  entryPoint:
+                    to: websecure
+                    scheme: https
+    - repoURL: https://github.com/scederqv/homelab.git
+      targetRevision: main
+      path: infrastructure/traefik-public
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: traefik-public
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true

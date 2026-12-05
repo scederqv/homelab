@@ -1,0 +1,15 @@
+# The cert-manager namespace is default-deny ingress. The API server calls the webhook
+# (validating/mutating admission) from outside the namespace, so allow its port.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-webhook
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: webhook
+  policyTypes: [Ingress]
+  ingress:
+    - ports:
+        - protocol: TCP
+          port: 10250

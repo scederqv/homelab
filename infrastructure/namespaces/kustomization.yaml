@@ -5,3 +5,5 @@ resources:
   - iot.yaml
   - home-automation.yaml
   - kured.yaml
+  - ddns.yaml
+  - cert-manager.yaml

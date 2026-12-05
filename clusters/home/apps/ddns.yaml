@@ -1,0 +1,21 @@
+# Keeps the Route 53 A record for the apex domain pointed at the current WAN IP.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: ddns
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: "5"
+spec:
+  project: default
+  source:
+    repoURL: https://github.com/scederqv/homelab.git
+    targetRevision: main
+    path: infrastructure/ddns
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: ddns
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true

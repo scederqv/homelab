@@ -54,7 +54,10 @@ Working notes so the project can be picked up from any machine. Last updated 202
 - Updates: nightly `unattended-upgrades` (configured by `prepare.yml`); reboots by kured, one node at a time
   in a 02:00-05:00 window after draining. Chosen over apt's own `Automatic-Reboot` (no drain, nodes could reboot
   together) and over per-node cron schedules (the cluster lock does the serialising). See `docs/architecture.md`.
-- Blog: deferred. Static hosting (GitHub/Cloudflare Pages) is preferred over self-hosting.
+- Homepage: decided 2026-12-05 to self-host at the apex of my own domain with nothing in front (no CDN or
+  proxy). The apex A record (set by hand, unchanged since June 2026) will be kept current by a DDNS updater. It is
+  served by a static-site pod on the dedicated DMZ node (see "Later: public exposure"). Accepted trade-offs: the home
+  IP is public (it already is in DNS), no DDoS protection, uptime follows the home line.
 
 ## Network plan
 
@@ -72,9 +75,8 @@ broker (TLS) plus DNS/NTP, no internet. Gateway is a UniFi Cloud Gateway Ultra, 
 ## Next steps
 
 1. Done 2026-12-04: Sealed Secrets controller key exported to `.secrets/sealed-secrets-key.yaml` (see
-   `docs/architecture.md`, Secrets). Still to do: copy it to offline storage (password manager); until then
-   it only exists on this machine. Several secrets are sealed with this key (Mosquitto, Grafana); losing it
-   means re-sealing them.
+   `docs/architecture.md`, Secrets) and a copy stored in the password manager (1Password). Several secrets are
+   sealed with this key (Mosquitto, Grafana); losing it means re-sealing them.
 2. Change the Argo CD admin password (or disable the admin user) and delete `argocd-initial-admin-secret`.
 3. **Migration to the Servers network and 3-node HA** (in this order):
    - Done: Servers network + zone and firewall policies in UniFi; trogdor1 and trogdor2 are on the Servers
@@ -108,15 +110,21 @@ broker (TLS) plus DNS/NTP, no internet. Gateway is a UniFi Cloud Gateway Ultra, 
 
 Only if wanted. Needs, in order:
 
-1. Confirm no CGNAT: compare the gateway's WAN IP with what an external IP checker shows from a device
-   on the home LAN. If they differ, port forwarding is impossible and a tunnel is needed instead.
-2. DDNS updater (CronJob or `ddns-updater`) keeping the Route53 A record for the domain current.
-   IPv4 only (no IPv6 on the line). Least-privilege IAM limited to the one hosted zone, stored as a Sealed Secret.
+1. Done 2026-12-05: no CGNAT. The gateway's WAN IP equals what `curl -4 ifconfig.me` returns from trogdor1,
+   so port forwarding is possible. (From the workstation the check can lie if NordVPN is silently connected.)
+2. DDNS updater keeping the Route53 A record for the apex of my domain current. Written 2026-12-05, not yet
+   deployed: `infrastructure/ddns` (qdm12/ddns-updater, Application `ddns`). IPv4 only (no IPv6 on the line).
+   Needs an IAM user with `infrastructure/ddns/iam-policy.json` (replace `ZONE_ID`), its keys and the zone ID in
+   `.secrets/ddns-route53.env`, then `infrastructure/ddns/seal-credentials.sh` and commit `sealedsecret.yaml`.
 3. A separate `public` ingress class and MetalLB IP, with a router forward of 443 to it.
 4. Public workloads on a dedicated node in the DMZ VLAN (taints + `nodeSelector`), restrictive
    NetworkPolicies. Namespaces and NetworkPolicies are not a hard boundary on a shared node.
 5. cert-manager with DNS-01 via Route53 (separate IAM user, TXT records only) for browser-trusted
-   certs on internal services as well.
+   certs on internal services as well. Written 2026-12-05, not yet deployed: Applications `cert-manager` (chart
+   v1.21.3) and `cert-manager-config` (`infrastructure/cert-manager`: `letsencrypt-staging` and `letsencrypt-prod`
+   ClusterIssuers). Same procedure as step 2 with `infrastructure/cert-manager/iam-policy.json`,
+   `.secrets/cert-manager-route53.env` (two lines, no zone ID) and its `seal-credentials.sh`. Commit and push the
+   new Applications only together with both sealed secrets, otherwise Argo CD shows them as failing.
 
 ## Working on another machine
 

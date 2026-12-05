@@ -1,0 +1,57 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: ddns-updater
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: ddns-updater
+  template:
+    metadata:
+      labels:
+        app: ddns-updater
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: ddns-updater
+          image: ghcr.io/qdm12/ddns-updater:v2.10.0
+          env:
+            - name: TZ
+              value: Europe/Helsinki
+            - name: PERIOD
+              value: 5m
+            - name: DATADIR
+              value: /updater/data
+            - name: CONFIG
+              valueFrom:
+                secretKeyRef:
+                  name: ddns-updater-config
+                  key: config
+          ports:
+            - name: http
+              containerPort: 8000
+          readinessProbe:
+            tcpSocket: { port: http }
+          livenessProbe:
+            httpGet: { path: /, port: http }
+            periodSeconds: 60
+            failureThreshold: 5
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+          resources:
+            requests: { cpu: 10m, memory: 32Mi }
+            limits: { memory: 128Mi }
+          volumeMounts:
+            - { name: data, mountPath: /updater/data }
+      volumes:
+        - name: data
+          emptyDir: {}

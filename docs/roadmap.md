@@ -106,6 +106,9 @@ broker (TLS) plus DNS/NTP, no internet. Gateway is a UniFi Cloud Gateway Ultra, 
    Once the hostnames work, consider turning the Grafana and Home Assistant LoadBalancers into ClusterIPs.
 6. When more nodes arrive: add them to the inventory. Agents join with `k3s.yml`; for HA (3 servers) the
    first server must be converted to embedded etcd (`--cluster-init`), which is a one-way step, so decide first.
+6a. GT New Horizons server (2.9.2, Java 25) written 2026-12-06, public: Application `minecraft`. Needs a UniFi forward of
+   TCP 25565 to `10.0.0.245`. Pack upgrades replace all configs and can break worlds: back up, then bump
+   `GTNH_PACK_VERSION` by hand. Open: off-node backup copy. Re-seal players with `infrastructure/minecraft/seal-players.sh`.
 7. Done 2026-12-05: namespaces managed in `infrastructure/namespaces` carry `homelab/exposure: internal|public`.
 8. Decide on BLE gateway for Ruuvi tags (ESP32 proxy, Ruuvi Gateway, or the Pi).
 9. Tighten `write-kubeconfig-mode` (currently 0644 on the node) and consider a firewall on the node.

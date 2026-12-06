@@ -9,4 +9,3 @@ resources:
   - cert-manager.yaml
   - traefik-public.yaml
   - web.yaml
-  - minecraft.yaml

@@ -1,0 +1,179 @@
+# Off-node copy of the world backups. A local-path volume can't be mounted from another node, so the
+# backups cross the network: a read-only rclone HTTP server next to the backup volume (trogdor2) and a
+# CronJob on trogdor3 that pulls new files. Pull, not push: the mod-running game pod never gets write
+# access or credentials for the copy. The copy keeps 30 days (the on-node volume keeps 7) and never
+# deletes because the source is empty.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: backup-source
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: backup-source
+  template:
+    metadata:
+      labels:
+        app: backup-source
+    spec:
+      nodeSelector:
+        kubernetes.io/hostname: trogdor2   # same node as the minecraft-backups volume
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: rclone
+          image: itzg/mc-backup:2026.12.0
+          command: [rclone]
+          args: [serve, http, /backups, --read-only, --addr, ":8080"]
+          env:
+            - { name: HOME, value: /tmp }
+          ports:
+            - name: http
+              containerPort: 8080
+          readinessProbe:
+            tcpSocket: { port: http }
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: [ALL]
+          resources:
+            requests: { cpu: 10m, memory: 32Mi }
+            limits: { memory: 256Mi }
+          volumeMounts:
+            - { name: backups, mountPath: /backups, readOnly: true }
+      volumes:
+        - name: backups
+          persistentVolumeClaim:
+            claimName: minecraft-backups
+            readOnly: true
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: backup-source
+spec:
+  selector:
+    app: backup-source
+  ports:
+    - name: http
+      port: 8080
+      targetPort: http
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: minecraft-backups-offnode
+spec:
+  accessModes: [ReadWriteOnce]
+  storageClassName: local-path   # binds to trogdor3 when the first pull job is scheduled
+  resources:
+    requests:
+      storage: 40Gi
+---
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: backup-pull
+spec:
+  schedule: "17 */6 * * *"
+  timeZone: Europe/Helsinki
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 2
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      backoffLimit: 2
+      activeDeadlineSeconds: 1800
+      template:
+        metadata:
+          labels:
+            app: backup-pull
+        spec:
+          restartPolicy: OnFailure
+          nodeSelector:
+            kubernetes.io/hostname: trogdor3
+          automountServiceAccountToken: false
+          enableServiceLinks: false
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 1000
+            runAsGroup: 1000
+            fsGroup: 1000
+            seccompProfile:
+              type: RuntimeDefault
+          containers:
+            - name: rclone
+              image: itzg/mc-backup:2026.12.0
+              command: [sh, -ec]
+              args:
+                - |
+                  rclone copy :http: /offnode --http-url http://backup-source:8080 --verbose
+                  rclone delete /offnode --min-age 30d --verbose
+                  ls -lh /offnode
+              env:
+                - { name: HOME, value: /tmp }
+              securityContext:
+                allowPrivilegeEscalation: false
+                capabilities:
+                  drop: [ALL]
+              resources:
+                requests: { cpu: 10m, memory: 64Mi }
+                limits: { memory: 512Mi }
+              volumeMounts:
+                - { name: offnode, mountPath: /offnode }
+          volumes:
+            - name: offnode
+              persistentVolumeClaim:
+                claimName: minecraft-backups-offnode
+---
+# Namespace is default-deny: open exactly the pull path and nothing else.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-backup-pull-ingress
+spec:
+  podSelector:
+    matchLabels:
+      app: backup-source
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              app: backup-pull
+      ports:
+        - { protocol: TCP, port: 8080 }
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-backup-pull-egress
+spec:
+  podSelector:
+    matchLabels:
+      app: backup-pull
+  policyTypes: [Egress]
+  egress:
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: kube-system
+          podSelector:
+            matchLabels:
+              k8s-app: kube-dns
+      ports:
+        - { protocol: UDP, port: 53 }
+        - { protocol: TCP, port: 53 }
+    - to:
+        - podSelector:
+            matchLabels:
+              app: backup-source
+      ports:
+        - { protocol: TCP, port: 8080 }

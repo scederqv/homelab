@@ -107,7 +107,7 @@ broker (TLS) plus DNS/NTP, no internet. Gateway is a UniFi Cloud Gateway Ultra, 
    Once the hostnames work, consider turning the Grafana and Home Assistant LoadBalancers into ClusterIPs.
 6. When more nodes arrive: add them to the inventory. Agents join with `k3s.yml`; for HA (3 servers) the
    first server must be converted to embedded etcd (`--cluster-init`), which is a one-way step, so decide first.
-6a. GT New Horizons server (2.9.2, Java 25) written 2026-12-06, public, pinned to trogdor2 (RAM, local-path volume): Application `minecraft`. Needs a UniFi forward of
+6a. GT New Horizons server (2.9.2, Java 25) written 2026-12-06, public, pinned to trogdor2 (most CPU-hungry app: trogdor1 is the control plane, trogdor3 is a slower i5; also keeps the local-path volume on one node): Application `minecraft`. Needs a UniFi forward of
    TCP 25565 to `10.0.0.245`. Pack upgrades replace all configs and can break worlds: back up, then bump
    `GTNH_PACK_VERSION` by hand. Open: off-node backup copy. Re-seal players with `infrastructure/minecraft/seal-players.sh`.
 7. Done 2026-12-05: namespaces managed in `infrastructure/namespaces` carry `homelab/exposure: internal|public`.

@@ -1,0 +1,101 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: minecraft
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: minecraft
+  template:
+    metadata:
+      labels:
+        app: minecraft
+    spec:
+      # local-path volumes bind to the first node that schedules the pod, so pin it.
+      nodeSelector:
+        kubernetes.io/hostname: trogdor2
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      terminationGracePeriodSeconds: 180   # let the server save the world on a drain
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        fsGroup: 1000
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: minecraft
+          # Java 25 matches the "Java 17-26" GTNH server pack.
+          image: itzg/minecraft-server:2026.11.1-java25
+          env:
+            - { name: EULA, value: "TRUE" }
+            - { name: TYPE, value: GTNH }
+            # Pinned: an upgrade replaces all configs and can break worlds. Back up, then bump by hand.
+            - { name: GTNH_PACK_VERSION, value: "2.9.2" }
+            - { name: MEMORY, value: 8G }
+            - { name: JVM_OPTS, value: "-Dfml.readTimeout=180 @java9args.txt" }
+            - { name: TZ, value: Europe/Helsinki }
+            - { name: ENABLE_WHITELIST, value: "TRUE" }
+            - { name: ENFORCE_WHITELIST, value: "TRUE" }
+            # Player names come from a sealed secret (infrastructure/minecraft/seal-players.sh), not from git.
+            - name: WHITELIST
+              valueFrom: { secretKeyRef: { name: minecraft-players, key: whitelist } }
+            - name: OPS
+              valueFrom: { secretKeyRef: { name: minecraft-players, key: ops } }
+            - { name: CREATE_CONSOLE_IN_PIPE, value: "true" }
+          ports:
+            - name: minecraft
+              containerPort: 25565
+          # First start downloads the pack and generates the world; allow up to ~20 minutes.
+          startupProbe:
+            exec: { command: [mc-health] }
+            periodSeconds: 15
+            failureThreshold: 80
+          readinessProbe:
+            exec: { command: [mc-health] }
+            periodSeconds: 20
+          livenessProbe:
+            exec: { command: [mc-health] }
+            periodSeconds: 60
+            failureThreshold: 5
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: [ALL]
+          resources:
+            requests: { cpu: "2", memory: 9Gi }
+            limits: { memory: 10Gi }
+          volumeMounts:
+            - { name: data, mountPath: /data }
+        - name: backup
+          image: itzg/mc-backup:2026.12.0
+          env:
+            - { name: RCON_HOST, value: localhost }
+            - { name: BACKUP_NAME, value: gtnh }
+            - { name: INITIAL_DELAY, value: 30m }
+            - { name: BACKUP_INTERVAL, value: 24h }
+            - { name: PRUNE_BACKUPS_DAYS, value: "7" }
+            # The mods and libraries are re-downloaded by the pack; keep worlds and configs.
+            - { name: EXCLUDES, value: "mods,libraries,logs,crash-reports,cache,*.jar" }
+            - { name: TZ, value: Europe/Helsinki }
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: [ALL]
+          resources:
+            requests: { cpu: 10m, memory: 64Mi }
+            limits: { memory: 512Mi }
+          volumeMounts:
+            - { name: data, mountPath: /data, readOnly: true }
+            - { name: backups, mountPath: /backups }
+      volumes:
+        - name: data
+          persistentVolumeClaim:
+            claimName: minecraft-data
+        - name: backups
+          persistentVolumeClaim:
+            claimName: minecraft-backups

@@ -67,6 +67,11 @@ Public and private workloads run on the same, uniform nodes. What differs is the
   WAN 443 to that one IP and nothing else. A workload is public only if its Ingress sets `ingressClassName: public`.
   Public namespaces are labelled `homelab/exposure: public`, are default-deny in both directions and allow only
   the public Traefik in. Pods run non-root with a read-only filesystem and no service account token.
+- **Minecraft** (`infrastructure/minecraft`, GT New Horizons, `10.0.0.245:25565`) is public too, but raw TCP, so it
+  bypasses Traefik: a MetalLB IP with `externalTrafficPolicy: Local` and a UniFi forward of WAN 25565. Mods make it
+  high-risk, so its namespace allows only the game port in and only the public internet out (no private ranges, no
+  API server). Whitelist and ops names live in a sealed secret (`seal-players.sh`). The world sits on a `local-path`
+  volume (the pod is tied to its node) with a daily on-node backup; copy it off the node for real safety.
 - TLS comes from cert-manager (DNS-01 via Route 53, `letsencrypt-staging` and `letsencrypt-prod` ClusterIssuers);
   the DDNS updater keeps the apex A record on the current WAN IP.
 - Nodes stay identical so draining and kured reboots keep working; single replicas just reschedule.

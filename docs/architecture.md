@@ -71,7 +71,10 @@ Public and private workloads run on the same, uniform nodes. What differs is the
   bypasses Traefik: a MetalLB IP with `externalTrafficPolicy: Local` and a UniFi forward of WAN 25565. Mods make it
   high-risk, so its namespace allows only the game port in and only the public internet out (no private ranges, no
   API server). Whitelist and ops names live in a sealed secret (`seal-players.sh`). The world sits on a `local-path`
-  volume (the pod is tied to its node) with a daily on-node backup; copy it off the node for real safety.
+  volume (the pod is tied to its node) with a daily on-node backup (7 days). A read-only rclone HTTP server beside that
+  volume (`backup-source`) and a CronJob on trogdor3 (`backup-pull`, every 6 h) copy new backups to a volume on trogdor3
+  (30 days, never deletes on an empty source). Pull, not push, so the game pod has no access to the copy; a
+  NetworkPolicy opens just that path. Same house and power: not a disaster-recovery copy.
 - TLS comes from cert-manager (DNS-01 via Route 53, `letsencrypt-staging` and `letsencrypt-prod` ClusterIssuers);
   the DDNS updater keeps the apex A record on the current WAN IP.
 - Nodes stay identical so draining and kured reboots keep working; single replicas just reschedule.

@@ -6,9 +6,10 @@ Working notes so the project can be picked up from any machine. Last updated 202
 
 - **trogdor1** (ProDesk 400 G6 Mini, `10.0.0.41`, Servers VLAN) is the k3s server (SQLite), Ready.
   **trogdor2** (`10.0.0.42`, Servers VLAN) joined as an **agent** on 2026-12-03 and is Ready. Both are
-  reachable as `scederqv@<ip>` and prepared with `prepare.yml`. trogdor3 (optional) has not arrived yet.
-  trogdor2 is deliberately an agent for now: two etcd servers give no fault tolerance, so the etcd
-  conversion waits for the third node.
+  reachable as `scederqv@<ip>` and prepared with `prepare.yml`. **trogdor3** (`10.0.0.43`, Servers VLAN) joined as an **agent** on 2026-12-07 and is Ready. `k3s_version` is now pinned to `v1.37.2+k3s1` in `group_vars/all.yml` (unpinned, a new node got a newer patch than the servers).
+  Decision 2026-12-07: stay at **one server (SQLite) and two agents**. The etcd conversion was dropped:
+  each extra server costs about 1.5 GB RAM (k3s-server ~1.7 GB RSS vs k3s-agent ~0.24 GB, measured), and
+  HA would not help the apps anyway while their `local-path` volumes are tied to trogdor1.
 - Verified on real hardware (2026-12-03): `prepare.yml` (idempotent, survives a reboot), `k3s.yml`,
   `bootstrap/install.sh`. Argo CD self-manages; Sealed Secrets and the namespaces/default-deny
   policies are synced and healthy.
@@ -87,12 +88,12 @@ broker (TLS) plus DNS/NTP, no internet. Gateway is a UniFi Cloud Gateway Ultra, 
      The nodes use `10.0.0.41`/`.42` rather than the originally planned `.11-13`; keep both reserved by MAC.
    - To verify after Argo CD syncs: the three LoadBalancer IPs answer from the LAN, Mosquitto auth still works,
      Grafana loads.
-   - `trogdor3` (i5-10400T, arriving ~2026-12-10): install Debian (minimal, DHCP, hostname set), then move
-     trogdor2 and trogdor3 to `k3s_server` hosts (an agent must be uninstalled with `k3s-agent-uninstall.sh`
-     before rejoining as a server), run `prepare.yml` and `k3s.yml`: this converts `trogdor1` from SQLite to
-     embedded etcd (`--cluster-init`, one-way) and joins the others.
-   - Caveat: `local-path` volumes (Mosquitto, VictoriaMetrics, Grafana) stay tied to `trogdor1`. HA covers the
-     control plane only. Rely on backups, or add replicated storage (Longhorn) later.
+   - `trogdor3` (i5-10400T, installed and joined as an agent 2026-12-07). Dropped, see the decision above:
+     moving trogdor2/trogdor3 to `k3s_server` (converts `trogdor1` to embedded etcd with `--cluster-init`,
+     one-way; an agent must be uninstalled with `k3s-agent-uninstall.sh` before rejoining as a server).
+     Revisit only together with replicated storage (Longhorn).
+   - Caveat: `local-path` volumes (Mosquitto, VictoriaMetrics, Grafana) stay tied to `trogdor1`. Rely on
+     backups, or add replicated storage (Longhorn) later.
 4. MQTT is plain (port 1883) with auth. Add TLS (8883) once cert-manager + a domain are in place,
    and restrict who can reach it in the UniFi firewall (IoT VLAN -> broker only).
 5. Home Assistant is deployed (`infrastructure/homeassistant`, `10.0.0.243`, image pinned to 2026.11.3) and answers with

@@ -1,8 +1,8 @@
 ---
 # --- k3s ---
-# Empty = follow the channel below. Pin an exact version (e.g. "v1.31.4+k3s1")
-# once the cluster is up so upgrades are deliberate.
-k3s_version: ""
+# Empty = follow the channel below. Pinned so new nodes match the existing ones;
+# bump deliberately (servers first, then agents).
+k3s_version: "v1.37.2+k3s1"
 k3s_channel: stable
 
 # Components to disable. servicelb is replaced by MetalLB/kube-vip (managed via Argo CD).

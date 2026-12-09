@@ -10,3 +10,4 @@ resources:
   - traefik-public.yaml
   - web.yaml
   - minecraft.yaml
+  - portal.yaml

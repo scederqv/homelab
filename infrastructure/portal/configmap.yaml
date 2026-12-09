@@ -1,0 +1,46 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: portal
+data:
+  index.html: |
+    <!doctype html>
+    <html lang="en">
+    <head>
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width, initial-scale=1">
+      <title>homelab</title>
+      <style>
+        :root { color-scheme: light dark; }
+        body { font-family: system-ui, sans-serif; max-width: 40rem; margin: 3rem auto; padding: 0 1rem; line-height: 1.5; }
+        ul { list-style: none; padding: 0; }
+        li { margin: .5rem 0; }
+        a { font-weight: 600; }
+        span { opacity: .7; }
+      </style>
+    </head>
+    <body>
+      <h1>homelab</h1>
+      <ul>
+        <li><a href="https://argocd.cederqvist.fi">Argo CD</a> <span>GitOps, cluster state</span></li>
+        <li><a href="https://grafana.cederqvist.fi">Grafana</a> <span>dashboards and sensor data</span></li>
+        <li><a href="https://homeassistant.cederqvist.fi">Home Assistant</a> <span>home automation</span></li>
+      </ul>
+      <p><span>Minecraft (GT New Horizons): <code>minecraft.cederqvist.fi</code></span></p>
+    </body>
+    </html>
+  default.conf: |
+    server {
+      listen 8080;
+      server_name _;
+      server_tokens off;
+      root /usr/share/nginx/html;
+      index index.html;
+      add_header X-Content-Type-Options "nosniff" always;
+      add_header X-Frame-Options "DENY" always;
+      add_header Referrer-Policy "no-referrer" always;
+      add_header Content-Security-Policy "default-src 'self'; style-src 'self' 'unsafe-inline'" always;
+      location / {
+        try_files $uri $uri/ =404;
+      }
+    }

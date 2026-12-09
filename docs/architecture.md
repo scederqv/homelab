@@ -49,7 +49,7 @@ Home Assistant <--> Mosquitto
   Traefik takes the first, Mosquitto is pinned to .241, Grafana to .242, Home Assistant to .243 and the public Traefik to .244.
   Grafana (port 80) and Home Assistant (port 80) are also served over HTTPS under their own hostnames (see Exposure); the plain
   IPs stay for now.
-- Namespaces: `argocd`, `monitoring`, `iot`, `home-automation`, `ddns`, `cert-manager`, `traefik-public`, `web`, each default-deny ingress
+- Namespaces: `argocd`, `monitoring`, `iot`, `home-automation`, `ddns`, `cert-manager`, `traefik-public`, `web`, `minecraft`, `portal`, each default-deny ingress
   (`infrastructure/namespaces/`). Cross-namespace traffic needs an explicit NetworkPolicy.
 - Ingress: two Traefik instances, see Exposure.
 
@@ -61,13 +61,15 @@ Public and private workloads run on the same, uniform nodes. What differs is the
   LAN and VPN reach it. Namespaces are labelled `homelab/exposure: internal`. The web UIs (Argo CD, Grafana, Home
   Assistant) are served at `<app>.<domain>` by Ingresses in `infrastructure/internal-ingress`, one wildcard certificate
   (default TLS store of this Traefik, issued by `letsencrypt-prod`), and plain A records in Route 53 pointing at
-  `10.0.0.240` (create them by hand; nothing manages them). `HelmChartConfig` restricts this Traefik to its own class
+  `10.0.0.240` (create them by hand; nothing manages them). `homelab.<domain>` is a small landing page (`infrastructure/portal`,
+  nginx, `portal` namespace) linking to the others. `HelmChartConfig` restricts this Traefik to its own class
   and redirects HTTP to HTTPS. Home Assistant needs `http: trusted_proxies` in its config; an init container adds it.
 - **Public:** a second Traefik (`infrastructure/traefik-public`, class `public`, `10.0.0.244`). The router forwards
   WAN 443 to that one IP and nothing else. A workload is public only if its Ingress sets `ingressClassName: public`.
   Public namespaces are labelled `homelab/exposure: public`, are default-deny in both directions and allow only
   the public Traefik in. Pods run non-root with a read-only filesystem and no service account token.
-- **Minecraft** (`infrastructure/minecraft`, GT New Horizons, `10.0.0.245:25565`) is public too, but raw TCP, so it
+- **Minecraft** (`infrastructure/minecraft`, GT New Horizons, `10.0.0.245:25565`, players connect to
+  `minecraft.<domain>`, a CNAME to the apex that DDNS keeps current) is public too, but raw TCP, so it
   bypasses Traefik: a MetalLB IP with `externalTrafficPolicy: Local` and a UniFi forward of WAN 25565. Mods make it
   high-risk, so its namespace allows only the game port in and only the public internet out (no private ranges, no
   API server). Whitelist and ops names live in a sealed secret (`seal-players.sh`). The world sits on a `local-path`

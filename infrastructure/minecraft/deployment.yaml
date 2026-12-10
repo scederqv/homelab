@@ -27,6 +27,27 @@ spec:
         fsGroup: 1000
         seccompProfile:
           type: RuntimeDefault
+      initContainers:
+        # Forge .cfg files are not covered by the image's env/patch support, so flip them here before each start.
+        # A pack upgrade rewrites configs after this runs; the next restart re-applies it.
+        - name: config-tweaks
+          image: itzg/minecraft-server:2026.11.1-java25
+          command:
+            - sh
+            - -c
+            - |
+              f=/data/config/GregTech/Pollution.cfg
+              [ -f "$f" ] && sed -i 's/^\(\s*B:"Activate Pollution"=\).*/\1false/' "$f"
+              exit 0
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: [ALL]
+          resources:
+            requests: { cpu: 10m, memory: 16Mi }
+            limits: { memory: 64Mi }
+          volumeMounts:
+            - { name: data, mountPath: /data }
       containers:
         - name: minecraft
           # Java 25 matches the "Java 17-26" GTNH server pack.
@@ -47,6 +68,8 @@ spec:
             - name: OPS
               valueFrom: { secretKeyRef: { name: minecraft-players, key: ops } }
             - { name: CREATE_CONSOLE_IN_PIPE, value: "true" }
+            # The gamerule is stored in the world, so this just re-asserts it on each start.
+            - { name: RCON_CMDS_STARTUP, value: "gamerule keepInventory true" }
           ports:
             - name: minecraft
               containerPort: 25565

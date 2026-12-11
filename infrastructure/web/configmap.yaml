@@ -18,7 +18,17 @@ data:
     </head>
     <body><main><h1>Coming soon</h1></main></body>
     </html>
+  robots.txt: |
+    User-agent: *
+    Disallow: /
   default.conf: |
+    # No robots: robots.txt and X-Robots-Tag ask well-behaved crawlers (search, AI training) to stay away, and
+    # the map refuses the ones that announce themselves anyway. A scraper that fakes a browser user agent is
+    # not stopped by any of this, so nothing private belongs on a public page.
+    map $http_user_agent $deny_bot {
+      default 0;
+      "~*(bot|crawl|spider|slurp|scrap|headless|archiv|python-requests|go-http-client|libwww|httpclient|bytespider|anthropic|claude-|chatgpt|cohere|omgili|perplexity|facebookexternalhit|meta-external|amazon)" 1;
+    }
     server {
       listen 8080;
       server_name _;
@@ -28,8 +38,14 @@ data:
       add_header X-Content-Type-Options "nosniff" always;
       add_header X-Frame-Options "DENY" always;
       add_header Referrer-Policy "no-referrer" always;
+      add_header X-Robots-Tag "noindex, nofollow, noarchive, nosnippet, noimageindex" always;
       add_header Content-Security-Policy "default-src 'self'; style-src 'self' 'unsafe-inline'" always;
+      # Served to everyone: a crawler that gets a 403 here may treat the whole site as allowed.
+      location = /robots.txt {
+        try_files $uri =404;
+      }
       location / {
+        if ($deny_bot) { return 403; }
         try_files $uri $uri/ =404;
       }
     }

@@ -1,0 +1,78 @@
+# Immich photo library (internal only, https://photos.cederqvist.fi on the internal Traefik).
+# Chart 0.13.4 (OCI, no oci:// prefix in an Argo CD repoURL); the chart bundles no database, so Postgres
+# lives in infrastructure/immich. The image tag below applies to the server and machine-learning pods.
+# No node pinning: memory requests are set close to real use so the scheduler keeps clear of trogdor2
+# (Minecraft requests 9 GiB there); the local-path volumes tie each stateful pod to its node once bound.
+# Keep the Postgres image in infrastructure/immich/postgres.yaml in step with the release's compose file.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: immich
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: "10"
+spec:
+  project: default
+  sources:
+    - repoURL: ghcr.io/immich-app/immich-charts
+      chart: immich
+      targetRevision: 0.13.4
+      helm:
+        releaseName: immich
+        valuesObject:
+          controllers:
+            main:
+              containers:
+                main:
+                  image:
+                    tag: v3.4.2
+          immich:
+            persistence:
+              library:
+                existingClaim: immich-library
+          valkey:
+            enabled: true
+            controllers:
+              main:
+                containers:
+                  main:
+                    resources:
+                      requests: { cpu: 10m, memory: 32Mi }
+                      limits: { memory: 256Mi }
+          server:
+            controllers:
+              main:
+                containers:
+                  main:
+                    env:
+                      DB_HOSTNAME: immich-postgres
+                      DB_USERNAME: immich
+                      DB_DATABASE_NAME: immich
+                      DB_PASSWORD:
+                        valueFrom:
+                          secretKeyRef:
+                            name: immich-postgres   # sealed secret in infrastructure/immich
+                            key: password
+                    resources:
+                      requests: { cpu: 100m, memory: 768Mi }
+                      limits: { memory: 2Gi }
+          machine-learning:
+            controllers:
+              main:
+                containers:
+                  main:
+                    resources:
+                      requests: { cpu: 200m, memory: 1536Mi }
+                      limits: { memory: 3Gi }
+    - repoURL: https://github.com/scederqv/homelab.git
+      targetRevision: main
+      path: infrastructure/immich
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: immich
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - SkipDryRunOnMissingResource=true

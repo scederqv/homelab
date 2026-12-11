@@ -11,3 +11,4 @@ resources:
   - web.yaml
   - minecraft.yaml
   - portal.yaml
+  - immich.yaml

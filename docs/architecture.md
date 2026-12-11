@@ -49,7 +49,7 @@ Home Assistant <--> Mosquitto
   Traefik takes the first, Mosquitto is pinned to .241, Grafana to .242, Home Assistant to .243 and the public Traefik to .244.
   Grafana (port 80) and Home Assistant (port 80) are also served over HTTPS under their own hostnames (see Exposure); the plain
   IPs stay for now.
-- Namespaces: `argocd`, `monitoring`, `iot`, `home-automation`, `ddns`, `cert-manager`, `traefik-public`, `web`, `minecraft`, `portal`, each default-deny ingress
+- Namespaces: `argocd`, `monitoring`, `iot`, `home-automation`, `ddns`, `cert-manager`, `traefik-public`, `web`, `minecraft`, `portal`, `immich`, each default-deny ingress
   (`infrastructure/namespaces/`). Cross-namespace traffic needs an explicit NetworkPolicy.
 - Ingress: two Traefik instances, see Exposure.
 
@@ -64,6 +64,12 @@ Public and private workloads run on the same, uniform nodes. What differs is the
   `10.0.0.240` (create them by hand; nothing manages them). `homelab.<domain>` is a small landing page (`infrastructure/portal`,
   nginx, `portal` namespace) linking to the others. `HelmChartConfig` restricts this Traefik to its own class
   and redirects HTTP to HTTPS. Home Assistant needs `http: trusted_proxies` in its config; an init container adds it.
+- **Immich** (`clusters/home/apps/immich.yaml` plus `infrastructure/immich`, internal only) serves the photo library at
+  `photos.<domain>` on the internal Traefik. Only the exported JPEG albums live here (RAW archive stays on the workstation and in
+  Backblaze). Nothing is pinned to a node: memory requests are set honestly and the scheduler places the pods (the `local-path` library
+  and Postgres volumes then tie their pods to the node they first landed on). The chart bundles no
+  database, so Postgres (VectorChord image from the release's compose file) is our own Deployment. The DB password is sealed
+  (`infrastructure/immich/seal-credentials.sh`). Immich cannot run under a path prefix, so any `/album` on the homepage can only be a redirect.
 - **Public:** a second Traefik (`infrastructure/traefik-public`, class `public`, `10.0.0.244`). The router forwards
   WAN 443 to that one IP and nothing else. A workload is public only if its Ingress sets `ingressClassName: public`.
   Public namespaces are labelled `homelab/exposure: public`, are default-deny in both directions and allow only

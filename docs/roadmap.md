@@ -111,6 +111,12 @@ broker (TLS) plus DNS/NTP, no internet. Gateway is a UniFi Cloud Gateway Ultra, 
    TCP 25565 to `10.0.0.245` and a Route 53 CNAME `minecraft` -> apex (both by hand; written 2026-12-09, with the `homelab` landing page in `infrastructure/portal` and its A record `homelab` -> `10.0.0.240`). Pack upgrades replace all configs and can break worlds: back up, then bump
    `GTNH_PACK_VERSION` by hand. Off-node backup copy to trogdor3 done 2026-12-07 (restore not yet tested; a copy outside the house is still open). Re-seal players with `infrastructure/minecraft/seal-players.sh`.
 7. Done 2026-12-05: namespaces managed in `infrastructure/namespaces` carry `homelab/exposure: internal|public`.
+7a. Immich (chart 0.13.4, v3.4.2) written 2026-12-11, internal only at `photos.<domain>`; not yet synced. Before it works: one wildcard
+   Route 53 record `*` A -> `10.0.0.240` (replaces per-app records; explicit records still win), then create the admin account at once
+   (the first visitor claims it). Still open: B2 backup (bucket-scoped key, rclone crypt; `rclone copy`, never `sync`, so deletes do not
+   propagate; also the nightly `pg_dump`), then public sharing via immich-public-proxy and the `/album` redirect on the homepage. Apex
+   certificate switched to `letsencrypt-prod`; the WAN 443 forward to `10.0.0.244` is still by hand. Lightroom contract ends in 2-4
+   months: export albums as full-quality JPEG folders before then (CLI/immich-go can recreate albums from folders).
 8. Decide on BLE gateway for Ruuvi tags (ESP32 proxy, Ruuvi Gateway, or the Pi).
 9. Tighten `write-kubeconfig-mode` (currently 0644 on the node) and consider a firewall on the node.
 

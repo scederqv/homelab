@@ -1,0 +1,15 @@
+# DNS-01 through Route 53. The cert-manager IAM policy must allow _acme-challenge.album.cederqvist.fi
+# (infrastructure/cert-manager/iam-policy.json), otherwise issuance fails with AccessDenied.
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: album
+spec:
+  secretName: album-tls
+  dnsNames:
+    - album.cederqvist.fi
+  issuerRef:
+    kind: ClusterIssuer
+    name: letsencrypt-prod
+  privateKey:
+    rotationPolicy: Always

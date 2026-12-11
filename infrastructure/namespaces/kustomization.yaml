@@ -12,3 +12,4 @@ resources:
   - minecraft.yaml
   - portal.yaml
   - immich.yaml
+  - album.yaml

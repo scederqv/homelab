@@ -1,0 +1,22 @@
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: album
+  annotations:
+    traefik.ingress.kubernetes.io/router.entrypoints: websecure
+spec:
+  ingressClassName: public
+  tls:
+    - secretName: album-tls
+      hosts: [album.cederqvist.fi]
+  rules:
+    - host: album.cederqvist.fi
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: immich-public-proxy
+                port:
+                  name: http

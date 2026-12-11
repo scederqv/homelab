@@ -49,7 +49,7 @@ Home Assistant <--> Mosquitto
   Traefik takes the first, Mosquitto is pinned to .241, Grafana to .242, Home Assistant to .243 and the public Traefik to .244.
   Grafana (port 80) and Home Assistant (port 80) are also served over HTTPS under their own hostnames (see Exposure); the plain
   IPs stay for now.
-- Namespaces: `argocd`, `monitoring`, `iot`, `home-automation`, `ddns`, `cert-manager`, `traefik-public`, `web`, `minecraft`, `portal`, `immich`, each default-deny ingress
+- Namespaces: `argocd`, `monitoring`, `iot`, `home-automation`, `ddns`, `cert-manager`, `traefik-public`, `web`, `minecraft`, `portal`, `immich`, `album`, each default-deny ingress
   (`infrastructure/namespaces/`). Cross-namespace traffic needs an explicit NetworkPolicy.
 - Ingress: two Traefik instances, see Exposure.
 
@@ -70,6 +70,13 @@ Public and private workloads run on the same, uniform nodes. What differs is the
   and Postgres volumes then tie their pods to the node they first landed on). The chart bundles no
   database, so Postgres (VectorChord image from the release's compose file) is our own Deployment. The DB password is sealed
   (`infrastructure/immich/seal-credentials.sh`). Immich cannot run under a path prefix, so any `/album` on the homepage can only be a redirect.
+- **Public album links** (`infrastructure/album`, namespace `album`, `https://album.<domain>`): immich-public-proxy (pinned by tag and
+  digest) serves only the links shared in Immich. It needs no API key, is stateless and read-only, runs non-root, and downloads are off and
+  EXIF/GPS hidden by default. The Immich login, API and library stay internal at `photos.<domain>`; the only path from the public side is
+  `album` -> `immich-server:2283`, opened by one NetworkPolicy on each side (the `album` namespace is default-deny in both directions).
+  Needs a Route 53 CNAME `album` -> apex (an explicit record, so the internal wildcard does not catch it) and the cert-manager IAM policy to
+  allow `_acme-challenge.album.<domain>`. Share links use random keys and are not enumerable; family albums get a password in Immich and are
+  never linked from the homepage. The proxy's own `robots.txt` disallows everything.
 - **Public:** a second Traefik (`infrastructure/traefik-public`, class `public`, `10.0.0.244`). The router forwards
   WAN 443 to that one IP and nothing else. A workload is public only if its Ingress sets `ingressClassName: public`.
   Public namespaces are labelled `homelab/exposure: public`, are default-deny in both directions and allow only

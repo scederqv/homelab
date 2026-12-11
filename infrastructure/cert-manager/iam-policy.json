@@ -17,7 +17,7 @@
       "Resource": "arn:aws:route53:::hostedzone/ZONE_ID",
       "Condition": {
         "ForAllValues:StringEquals": {
-          "route53:ChangeResourceRecordSetsNormalizedRecordNames": ["_acme-challenge.cederqvist.fi"],
+          "route53:ChangeResourceRecordSetsNormalizedRecordNames": ["_acme-challenge.cederqvist.fi", "_acme-challenge.album.cederqvist.fi"],
           "route53:ChangeResourceRecordSetsRecordTypes": ["TXT"]
         }
       }

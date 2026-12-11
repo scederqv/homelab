@@ -114,9 +114,22 @@ broker (TLS) plus DNS/NTP, no internet. Gateway is a UniFi Cloud Gateway Ultra, 
 7a. Immich (chart 0.13.4, v3.4.2) written 2026-12-11, internal only at `photos.<domain>`; not yet synced. Before it works: one wildcard
    Route 53 record `*` A -> `10.0.0.240` (replaces per-app records; explicit records still win), then create the admin account at once
    (the first visitor claims it). Still open: B2 backup (bucket-scoped key, rclone crypt; `rclone copy`, never `sync`, so deletes do not
-   propagate; also the nightly `pg_dump`), then public sharing via immich-public-proxy and the `/album` redirect on the homepage. Apex
-   certificate switched to `letsencrypt-prod`; the WAN 443 forward to `10.0.0.244` is still by hand. Lightroom contract ends in 2-4
+   propagate; also the nightly `pg_dump`). Public sharing via immich-public-proxy written 2026-12-11 (`infrastructure/album`,
+   `album.<domain>`); by hand before it works: extend the cert-manager IAM policy with `_acme-challenge.album.<domain>` (see
+   `infrastructure/cert-manager/iam-policy.json`) and add the Route 53 CNAME `album` -> apex. Still to do: the `/album` redirect on the
+   homepage, once there is a public share (custom slug) of an album with no people in it. Apex
+   certificate is on `letsencrypt-prod` and the WAN 443 forward is in place (see "Later: public exposure"). The share proxy must
+   get the same robots rules as the homepage. Lightroom contract ends in 2-4
    months: export albums as full-quality JPEG folders before then (CLI/immich-go can recreate albums from folders).
+7b. Parked (decided 2026-12-11): disaster recovery, so that after a total loss the cluster can be redeployed with its data. The camera
+   library on the workstation (RAW and everything, tens of thousands of photos, backed up to Backblaze) is the source of truth for
+   editing, but it does not say which photos are hosted: the curated set (a few percent, 20-40 GB) and its albums exist as a unit only in
+   Immich, so the Immich database AND library both need an offsite backup. Do it before investing much curation time in Immich.
+   One mechanism (rclone to a Backblaze B2 bucket, crypt-encrypted, bucket-scoped key without delete, `rclone copy` never `sync`)
+   can serve all of it: Immich Postgres dump and library, the Minecraft world (the "copy outside the house" in item 6a is still open)
+   and the Home Assistant config. Rebuild
+   inputs that are not in Git: the Sealed Secrets key (1Password, `.secrets/sealed-secrets-key.yaml`), the other `.secrets/*.env`
+   files and `ansible/inventory/hosts.yml`. A restore has not been tested for anything yet.
 8. Decide on BLE gateway for Ruuvi tags (ESP32 proxy, Ruuvi Gateway, or the Pi).
 9. Tighten `write-kubeconfig-mode` (currently 0644 on the node) and consider a firewall on the node.
 
@@ -134,9 +147,12 @@ Only if wanted. Needs, in order:
    then run `infrastructure/ddns/seal-credentials.sh`.
 3. Public ingress and homepage. Written 2026-12-05: Application `traefik-public` (second Traefik, chart 43.1.0,
    ingress class `public`, MetalLB `10.0.0.244`, Ingress provider only, no dashboard) and Application `web`
-   (`infrastructure/web`: single-replica hardened nginx with a placeholder page, Ingress, Certificate on the
-   staging issuer). Remaining by hand: forward WAN 443 to `10.0.0.244` in UniFi (nothing else), then switch the
-   Certificate to `letsencrypt-prod`. The bundled Traefik (class `traefik`, `10.0.0.240`) is the default class, so
+   (`infrastructure/web`: single-replica hardened nginx with a placeholder page, Ingress, Certificate).
+   Done 2026-12-11: Certificate on `letsencrypt-prod`, and the UniFi port forward `homepage-https` (WAN1 TCP 443 to
+   `10.0.0.244`, nothing else; UniFi added the matching External -> Servers allow rule itself). The apex answers
+   from the LAN (hairpin NAT works). The homepage bans robots: `robots.txt`, `X-Robots-Tag` and a 403 for crawler
+   user agents (this stops honest crawlers only, so nothing private goes on a public page; children's photos are
+   never linked publicly). The bundled Traefik (class `traefik`, `10.0.0.240`) is the default class, so
    an Ingress is public only if it says `ingressClassName: public`.
 4. Public vs private is decided by exposure, not by node: public namespaces are labelled
    `homelab/exposure: public`, are default-deny in both directions (`web`) and only allow the public Traefik in;

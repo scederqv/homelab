@@ -1,0 +1,53 @@
+# The album namespace is default-deny in both directions (infrastructure/namespaces/album.yaml).
+# In: only the public Traefik. Out: DNS and the Immich server, nothing else. The matching ingress rule on
+# the Immich side is in infrastructure/immich/networkpolicy.yaml.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-from-public-traefik
+spec:
+  podSelector:
+    matchLabels:
+      app: immich-public-proxy
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: traefik-public
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: traefik
+      ports:
+        - protocol: TCP
+          port: 3000
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-egress-dns-and-immich
+spec:
+  podSelector:
+    matchLabels:
+      app: immich-public-proxy
+  policyTypes: [Egress]
+  egress:
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: kube-system
+          podSelector:
+            matchLabels:
+              k8s-app: kube-dns
+      ports:
+        - { protocol: UDP, port: 53 }
+        - { protocol: TCP, port: 53 }
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: immich
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: server
+      ports:
+        - { protocol: TCP, port: 2283 }

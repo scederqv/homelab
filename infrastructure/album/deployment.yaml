@@ -1,0 +1,58 @@
+# immich-public-proxy: serves only the shared links created in Immich (read-only, no API key, stateless).
+# The Immich login, API and library stay internal; the only path from here to Immich is the policy in
+# networkpolicy.yaml. Downloads are off and EXIF/GPS are hidden unless the config below turns them on.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: immich-public-proxy
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: immich-public-proxy
+  template:
+    metadata:
+      labels:
+        app: immich-public-proxy
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: proxy
+          image: alangrainger/immich-public-proxy:4.2.0@sha256:ebf84972652c4cf5a7ef7d2359db35ddca46a5cf17714975abf5a8674b05935d
+          env:
+            - { name: IMMICH_URL, value: "http://immich-server.immich.svc:2283" }
+            - { name: PUBLIC_BASE_URL, value: "https://album.cederqvist.fi" }
+            # Only the keys that differ from the defaults. showHomePage off: / answers like any invalid request.
+            - { name: CONFIG, value: '{"ipp":{"showHomePage":false}}' }
+          ports:
+            - name: http
+              containerPort: 3000
+          readinessProbe:
+            httpGet: { path: /share/healthcheck, port: http }
+            periodSeconds: 15
+            timeoutSeconds: 5
+          livenessProbe:
+            httpGet: { path: /share/healthcheck, port: http }
+            initialDelaySeconds: 20
+            periodSeconds: 30
+            timeoutSeconds: 5
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+          resources:
+            requests: { cpu: 10m, memory: 64Mi }
+            limits: { memory: 256Mi }
+          volumeMounts:
+            - { name: tmp, mountPath: /tmp }
+      volumes:
+        - name: tmp
+          emptyDir: {}

@@ -1,0 +1,30 @@
+# Public album links: immich-public-proxy behind the public Traefik at https://album.cederqvist.fi.
+# Serves only what is shared in Immich; the Immich UI and API stay internal (photos.cederqvist.fi).
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: album
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: "11"
+spec:
+  project: default
+  source:
+    repoURL: https://github.com/scederqv/homelab.git
+    targetRevision: main
+    path: infrastructure/album
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: album
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - SkipDryRunOnMissingResource=true
+    retry:
+      limit: 10
+      backoff:
+        duration: 30s
+        factor: 2
+        maxDuration: 5m

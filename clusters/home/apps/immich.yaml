@@ -62,7 +62,7 @@ spec:
                             key: password
                     resources:
                       requests: { cpu: 100m, memory: 1536Mi }   # idles at about 1.5 GiB
-                      limits: { memory: 4Gi }                   # 2 GiB was OOMKilled during face clustering
+                      limits: { memory: 8Gi }                   # 2 GiB was OOMKilled during face clustering; 4 GiB is too tight while indexing 60k previews
           machine-learning:
             controllers:
               main:

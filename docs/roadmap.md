@@ -126,7 +126,11 @@ broker (TLS) plus DNS/NTP, no internet. Gateway is a UniFi Cloud Gateway Ultra, 
    They go to the `immich-archive` volume (read-only at `/archive` in the server pod) and are added as an external library of a
    separate Immich user, so they stay out of the curated timeline. Indexing 60,000 photos on CPU takes many hours. Regenerable, so
    left out of the backup (thumbnails and ML data it creates are regenerable too). The DNG embedded previews are only 1024 px (weak for
-   small faces).
+   small faces). TEMPORARY while the archive indexes (set 2026-12-11 through the API): Immich face recognition, OCR and duplicate
+   detection are OFF and smartSearch/thumbnail concurrency is raised to 4/6; turn them back on in Administration -> Settings -> Machine
+   Learning afterwards (old values: smartSearch 2, thumbnailGeneration 3, all three features on). The archive user `archive@cederqvist.fi` and
+   the external library exist; credentials are in `.secrets/immich-archive-user.env` and `.secrets/immich-api.env` (an admin API key
+   named `claude-archive-setup`, revoke it under Account Settings -> API Keys when the work is done).
 7b. Parked (decided 2026-12-11): disaster recovery, so that after a total loss the cluster can be redeployed with its data. The camera
    library on the workstation (RAW and everything, tens of thousands of photos, backed up to Backblaze) is the source of truth for
    editing, but it does not say which photos are hosted: the curated set (a few percent, 20-40 GB) and its albums exist as a unit only in

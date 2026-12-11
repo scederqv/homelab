@@ -1,5 +1,4 @@
-# Starts on the staging issuer (untrusted certificate, no rate limits). Once it is Ready and the site
-# works end to end, switch issuerRef to letsencrypt-prod.
+# Browser-trusted certificate for the apex, issued by DNS-01 so it does not depend on the WAN forward.
 apiVersion: cert-manager.io/v1
 kind: Certificate
 metadata:
@@ -10,6 +9,6 @@ spec:
     - cederqvist.fi
   issuerRef:
     kind: ClusterIssuer
-    name: letsencrypt-staging
+    name: letsencrypt-prod
   privateKey:
     rotationPolicy: Always

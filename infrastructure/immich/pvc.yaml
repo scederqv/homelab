@@ -21,3 +21,16 @@ spec:
   resources:
     requests:
       storage: 10Gi
+---
+# Search-only previews of the whole camera library (about 8 GB of 1600 px JPEGs), read-only in the server pod at
+# /archive and added to Immich as an external library of a separate user. Regenerable, so not part of the backup.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: immich-archive
+spec:
+  accessModes: [ReadWriteOnce]
+  storageClassName: local-path
+  resources:
+    requests:
+      storage: 20Gi

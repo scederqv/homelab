@@ -111,16 +111,22 @@ broker (TLS) plus DNS/NTP, no internet. Gateway is a UniFi Cloud Gateway Ultra, 
    TCP 25565 to `10.0.0.245` and a Route 53 CNAME `minecraft` -> apex (both by hand; written 2026-12-09, with the `homelab` landing page in `infrastructure/portal` and its A record `homelab` -> `10.0.0.240`). Pack upgrades replace all configs and can break worlds: back up, then bump
    `GTNH_PACK_VERSION` by hand. Off-node backup copy to trogdor3 done 2026-12-07 (restore not yet tested; a copy outside the house is still open). Re-seal players with `infrastructure/minecraft/seal-players.sh`.
 7. Done 2026-12-05: namespaces managed in `infrastructure/namespaces` carry `homelab/exposure: internal|public`.
-7a. Immich (chart 0.13.4, v3.4.2) written 2026-12-11, internal only at `photos.<domain>`; not yet synced. Before it works: one wildcard
-   Route 53 record `*` A -> `10.0.0.240` (replaces per-app records; explicit records still win), then create the admin account at once
-   (the first visitor claims it). Still open: B2 backup (bucket-scoped key, rclone crypt; `rclone copy`, never `sync`, so deletes do not
-   propagate; also the nightly `pg_dump`). Public sharing via immich-public-proxy written 2026-12-11 (`infrastructure/album`,
-   `album.<domain>`); by hand before it works: extend the cert-manager IAM policy with `_acme-challenge.album.<domain>` (see
-   `infrastructure/cert-manager/iam-policy.json`) and add the Route 53 CNAME `album` -> apex. Still to do: the `/album` redirect on the
-   homepage, once there is a public share (custom slug) of an album with no people in it. Apex
-   certificate is on `letsencrypt-prod` and the WAN 443 forward is in place (see "Later: public exposure"). The share proxy must
-   get the same robots rules as the homepage. Lightroom contract ends in 2-4
+7a. Immich (chart 0.13.4, v3.4.2) deployed 2026-12-11, internal only at `photos.<domain>` (wildcard Route 53 record `*` A ->
+   `10.0.0.240` covers new internal hostnames; explicit records win). Server memory limit is 4Gi (2Gi was OOMKilled during face clustering).
+   Public sharing works through immich-public-proxy (`infrastructure/album`, `https://album.<domain>`, verified end to end): it serves only
+   links shared in Immich, `/` is a 404 on purpose, its own `robots.txt` disallows everything. It needed the cert-manager IAM policy to allow
+   `_acme-challenge.album.<domain>` (`infrastructure/cert-manager/iam-policy.json`) and an explicit Route 53 CNAME `album` -> apex. Decision
+   2026-12-11: no public `/album` link on the homepage. Links are created per person in Immich (custom slug, password for family albums)
+   and sent privately, so nothing public points at the photos. Apex certificate is on `letsencrypt-prod` and the WAN 443 forward is in
+   place (see "Later: public exposure"). Still open: backup (see 7b). Lightroom contract ends in 2-4
    months: export albums as full-quality JPEG folders before then (CLI/immich-go can recreate albums from folders).
+7a2. Search archive (2026-12-11): to find things like cats across the whole camera library (about 60,000 photos on the workstation's
+   `I:` drive, 1 TB, mostly Nikon NEF and Lightroom DNG), a workstation script (`~/photo-previews/make-previews.sh`, not in Git) writes
+   1600 px search-only JPEG previews (about 8 GB; embedded JPEG of NEF/DNG, keywords/date/GPS/orientation copied; videos skipped).
+   They go to the `immich-archive` volume (read-only at `/archive` in the server pod) and are added as an external library of a
+   separate Immich user, so they stay out of the curated timeline. Indexing 60,000 photos on CPU takes many hours. Regenerable, so
+   left out of the backup (thumbnails and ML data it creates are regenerable too). The DNG embedded previews are only 1024 px (weak for
+   small faces).
 7b. Parked (decided 2026-12-11): disaster recovery, so that after a total loss the cluster can be redeployed with its data. The camera
    library on the workstation (RAW and everything, tens of thousands of photos, backed up to Backblaze) is the source of truth for
    editing, but it does not say which photos are hosted: the curated set (a few percent, 20-40 GB) and its albums exist as a unit only in

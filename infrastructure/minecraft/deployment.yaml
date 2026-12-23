@@ -56,7 +56,7 @@ spec:
             - { name: EULA, value: "TRUE" }
             - { name: TYPE, value: GTNH }
             # Pinned: an upgrade replaces all configs and can break worlds. Back up, then bump by hand.
-            - { name: GTNH_PACK_VERSION, value: "2.9.2" }
+            - { name: GTNH_PACK_VERSION, value: "2.9.3" }
             - { name: MEMORY, value: 8G }
             - { name: JVM_OPTS, value: "-Dfml.readTimeout=180 @java9args.txt" }
             - { name: TZ, value: Europe/Helsinki }

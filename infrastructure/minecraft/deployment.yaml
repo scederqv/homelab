@@ -13,6 +13,10 @@ spec:
     metadata:
       labels:
         app: minecraft
+      annotations:
+        # After a pack upgrade, bump this to force one more restart: the upgrade rewrites configs after the
+        # config-tweaks init container has run, so pollution is back on until the next start.
+        homelab/restart-after-upgrade: "2026-12-23"
     spec:
       # local-path volumes bind to the first node that schedules the pod, so pin it.
       nodeSelector:
